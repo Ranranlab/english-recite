@@ -889,6 +889,18 @@ document.getElementById('aiVoiceTrial').addEventListener('click', function(){
 });
 fillAiSettings();
 
+/* 首页兔子：每次打开轮换一个动作，不与上次重复 */
+(function(){
+  var img = document.getElementById('heroImg');
+  if (!img) return;
+  var last = 0;
+  try { last = parseInt(localStorage.getItem('bcz_bunny_last') || '0', 10) || 0; } catch (e) {}
+  var n = 1 + Math.floor(Math.random() * 5);
+  if (n === last) n = n % 5 + 1;
+  if (window.BUNNY_ART && window.BUNNY_ART[n - 1]) img.src = window.BUNNY_ART[n - 1];
+  try { localStorage.setItem('bcz_bunny_last', String(n)); } catch (e) {}
+})();
+
 /* ---------- 自定义词条对外 ---------- */
 window.VOCAB = {
   addItems: function(items, sourceTitle){
