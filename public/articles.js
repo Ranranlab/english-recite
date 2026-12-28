@@ -14,6 +14,7 @@
   var cur = null;                 // 当前打开的文章
   var ses = null;                 // 逐句会话
   var pending = null;             // 待导入的解析结果
+  var editingId = null;           // 正在编辑的已导入文章 id
   var armedDel = false;
 
   if (window.pdfjsLib) {
@@ -598,6 +599,7 @@
   /* ---------------- 导入面板 ---------------- */
   function openImport() {
     pending = null;
+    editingId = null;
     document.getElementById('pasteBox').value = '';
     document.getElementById('prevBox').style.display = 'none';
     document.getElementById('impProgress').textContent = '';
@@ -658,12 +660,67 @@
     var art = buildArticle(title, srcLabel, revParas);
     if (!art) { onProgress('没找到可背的句子，可能这页是图片或排版异常'); return; }
     pending = art;
+    editingId = null;
+    var hint0 = document.querySelector('#importSheet .rev-hint');
+    if (hint0) hint0.textContent = '识别结果，可以直接改。页眉页脚、粘在一起的段落，删掉或并入上一段就行。';
     onProgress('');
     document.getElementById('prevBox').style.display = 'block';
     document.getElementById('artTitleInput').value = title;
     renderRev();
     setImportMode(true);
     document.getElementById('impConfirm').textContent = '导入这篇';
+  }
+
+  /* 导入后编辑：复用校对页，段落文本回填，保存时重新分句 */
+  function openEdit() {
+    if (!cur) return;
+    editingId = cur.id;
+    pending = cur;
+    revSrc = cur.src || '';
+    revParas = cur.paras.map(function (sents) { return sents.join(' '); });
+    if (!revParas.length) revParas = [''];
+    onProgress('');
+    document.getElementById('prevBox').style.display = 'block';
+    document.getElementById('artTitleInput').value = cur.title;
+    var hint = document.querySelector('#importSheet .rev-hint');
+    if (hint) hint.textContent = '直接改段落就行。保存后重新分句，没变过的句子保留原来的掌握度，改过的按生句算。';
+    renderRev();
+    setImportMode(true);
+    var h3 = document.querySelector('#importSheet h3');
+    if (h3) h3.textContent = '编辑文章';
+    document.getElementById('impConfirm').textContent = '保存修改';
+    document.getElementById('importSheet').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  /* 按句子原文匹配，把旧掌握度搬到新分句上（同文多句按出现顺序配对） */
+  function remapProg(oldArt, newParas) {
+    var pool = {};
+    oldArt.paras.forEach(function (sents, p) {
+      sents.forEach(function (t, i) {
+        var r = oldArt.prog[p + '-' + i];
+        if (!r) return;
+        var k = t.replace(/\s+/g, ' ').trim();
+        (pool[k] = pool[k] || []).push(r);
+      });
+    });
+    var prog = {};
+    newParas.forEach(function (sents, p) {
+      sents.forEach(function (t, i) {
+        var k = t.replace(/\s+/g, ' ').trim();
+        if (pool[k] && pool[k].length) prog[p + '-' + i] = pool[k].shift();
+      });
+    });
+    return prog;
+  }
+
+  function endEdit() {
+    editingId = null; pending = null; revParas = null;
+    document.getElementById('prevBox').style.display = 'none';
+    closeImport();
+    if (document.getElementById('articleView').classList.contains('open')) {
+      document.body.style.overflow = 'hidden';
+    }
   }
 
   /* 识别完成后收起上传区，让校对稿占据整个面板 */
@@ -762,6 +819,7 @@
     });
     document.getElementById('btnImportArt').addEventListener('click', openImport);
     document.getElementById('impCancel').addEventListener('click', function () {
+      if (editingId) { endEdit(); return; }
       if (pending) { pending = null; revParas = null; document.getElementById('prevBox').style.display = 'none';
         setImportMode(false); document.getElementById('impConfirm').textContent = '读取'; return; }
       closeImport();
@@ -797,6 +855,25 @@
       var title = (document.getElementById('artTitleInput').value || '').trim();
       var clean = revParas.map(function (t) { return t.trim(); })
         .filter(function (t) { return t.length > 2; });
+      if (editingId) {
+        var target = store.arts.filter(function (a) { return a.id === editingId; })[0];
+        if (!target) { endEdit(); return; }
+        var rebuilt = buildArticle(title || target.title || '未命名文章', target.src, clean);
+        if (!rebuilt) { onProgress('改完以后没有可背的句子了'); return; }
+        target.title = rebuilt.title;
+        target.prog = remapProg(target, rebuilt.paras);
+        target.paras = rebuilt.paras;
+        saveStore();
+        endEdit();
+        if (cur && cur.id === target.id) {
+          document.getElementById('avTitle').textContent = target.title;
+          renderAv();
+        }
+        renderList();
+        renderHomeEntry();
+        toast('已保存修改');
+        return;
+      }
       var art = buildArticle(title || pending.title || '未命名文章', revSrc, clean);
       if (!art) { onProgress('改完以后没有可背的句子了'); return; }
       store.arts.unshift(art);
@@ -810,6 +887,7 @@
       renderHomeEntry();
     });
     document.getElementById('avBack').addEventListener('click', closeArticle);
+    document.getElementById('avEdit').addEventListener('click', openEdit);
     document.getElementById('avStart').addEventListener('click', startSes);
     document.getElementById('asClose').addEventListener('click', closeSes);
     document.querySelectorAll('.av-tabs button').forEach(function (b) {
@@ -852,7 +930,7 @@
     count: function () { return store.arts.length; },
     debug: { parsePdf: parsePdf, pdfPagesToParas: pdfPagesToParas,
              splitSentences: splitSentences, textToParas: textToParas,
-             buildArticle: buildArticle }
+             buildArticle: buildArticle, remapProg: remapProg }
   };
 
   bind();
