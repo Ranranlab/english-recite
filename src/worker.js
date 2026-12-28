@@ -1,5 +1,5 @@
 /* ============================================================
-   AI 后端：静态资源走 ASSETS，/api/ai 转发硅基流动
+   AI 后端：静态资源走 STATIC，/api/ai 转发硅基流动
    密钥只放在 Cloudflare 环境变量里：
      SILICONFLOW_API_KEY  硅基流动 API 密钥
      ACCESS_CODE          访问码，前端请求头 x-access-code 必须一致
@@ -319,6 +319,6 @@ export default {
     if (url.pathname.indexOf('/api/') === 0) {
       return jsonResponse({ error: '接口不存在' }, 404);
     }
-    return env.ASSETS.fetch(request);
+    return env.STATIC.fetch(request);
   }
 };
