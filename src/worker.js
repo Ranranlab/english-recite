@@ -98,16 +98,24 @@ function buildPrompt(task, body) {
     var total = paras.reduce(function (n, p) {
       return n + (typeof p === 'string' ? p.length : 0);
     }, 0);
-    if (total > 40000) throw badRequest('文章太长，AI 清洗一次处理不了，先拆分一下');
-    var cleanParas = paras.map(function (p) { return str(p, 40000); });
+    // 单次上限 18000 字：输出要把正文原样吐回，max_tokens 封顶 8000，
+    // 再长 JSON 会被截断。前端 clean() 会按段分块多次调用，长文不用手动拆。
+    if (total > 18000) throw badRequest('这一块太长，AI 清洗一次处理不了');
+    var cleanParas = paras.map(function (p) { return str(p, 18000); });
     if (!cleanParas.join('').trim()) throw badRequest('段落内容是空的');
+    var hintTitle = str(body.title, 200).trim();
     return {
-      maxTokens: 4000,
-      system: '你负责清洗英文文章的排版残留。只清洗，不创作。' + onlyJson,
-      user: '清洗下面这些段落，只做这几件事：删掉脚注数字标记（如句中孤立的 1、2、3）、页眉页脚残留、页码；修复断行、连字符断词和明显 OCR/排版错误；标点空格规范化。' +
-        '不改写句子，不翻译，不增删内容意思，不改变语序。段落可以合并或拆分，但保持先后顺序。\n\n段落（JSON 数组）：\n' +
+      maxTokens: Math.min(8000, Math.max(2000, Math.ceil(total * 0.45) + 400)),
+      system: '你负责从导入提取的原始文本里识别文章标题与正文。只识别和清洗，不创作。' + onlyJson,
+      user: '下面是从 PDF/文本导入提取的原始段落，可能混着页眉页脚、页码、版权行、水印、脚注、目录、作者/出处行和注释。请识别文章标题与正文：\n' +
+        '1. title：识别出的文章标题（通常在开头、独立一行）；没有明确标题就填空字符串，不要自己编标题。' +
+        (hintTitle ? '初步猜测的标题是「' + hintTitle + '」，可参考但以原文为准。' : '') + '\n' +
+        '2. paras：只保留正文段落。删掉页眉页脚、页码、版权、水印、目录、作者/出处行、无关注释，以及脚注编号标记和脚注内容本身；标题行不要再放进 paras。\n' +
+        '3. 合并断行与连字符断词、还原段落，修复明显 OCR/排版错误，标点空格规范化。\n' +
+        '4. 不改写、不翻译、不增删正文词句，不改变语序；拿不准是不是正文时宁可保留。段落可合并或拆分，保持先后顺序。\n\n' +
+        '原始段落（JSON 数组）：\n' +
         JSON.stringify(cleanParas) +
-        '\n\n返回 JSON：{"paras":["清洗后的段落", "..."]}。'
+        '\n\n返回 JSON：{"title":"识别出的标题，没有则空字符串","paras":["正文段落", "..."]}。'
     };
   }
   if (task === 'ask') {
@@ -171,10 +179,27 @@ function normalize(task, data) {
   }
   if (task === 'clean') {
     if (!Array.isArray(data.paras)) throw new Error('bad shape');
-    var paras = data.paras.map(function (p) { return str(p, 40000).trim(); })
-      .filter(function (p) { return p.length > 0; });
+    // 旧格式只有 paras、没有 title：兼容，title 按空处理
+    var title = str(data.title, 120).trim();
+    var paras = [];
+    var totalLen = 0;
+    var truncated = false;
+    for (var ci = 0; ci < data.paras.length; ci++) {
+      var p = str(data.paras[ci], 30000).trim();
+      if (!p) continue;
+      if (totalLen + p.length > 30000) {
+        p = p.slice(0, 30000 - totalLen).trim();
+        truncated = true;
+        if (p) paras.push(p);
+        break;
+      }
+      paras.push(p);
+      totalLen += p.length;
+    }
     if (!paras.length) throw new Error('bad shape');
-    return { paras: paras };
+    var out = { title: title, paras: paras };
+    if (truncated) out.truncated = true;
+    return out;
   }
   if (task === 'ask') {
     var kind = data.kind === '句式' ? '句式' : '词组';

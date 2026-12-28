@@ -152,16 +152,24 @@
       var total = paras.reduce(function (n, p) {
         return n + (typeof p === 'string' ? p.length : 0);
       }, 0);
-      if (total > 40000) throw badRequest('文章太长，AI 清洗一次处理不了，先拆分一下');
-      var cleanParas = paras.map(function (p) { return str(p, 40000); });
+      // 单次上限 18000 字：输出要把正文原样吐回，max_tokens 封顶 8000，
+      // 再长 JSON 会被截断。前端 clean() 会按段分块多次调用，长文不用手动拆。
+      if (total > 18000) throw badRequest('这一块太长，AI 清洗一次处理不了');
+      var cleanParas = paras.map(function (p) { return str(p, 18000); });
       if (!cleanParas.join('').trim()) throw badRequest('段落内容是空的');
+      var hintTitle = str(body.title, 200).trim();
       return {
-        maxTokens: 4000,
-        system: '你负责清洗英文文章的排版残留。只清洗，不创作。' + onlyJson,
-        user: '清洗下面这些段落，只做这几件事：删掉脚注数字标记（如句中孤立的 1、2、3）、页眉页脚残留、页码；修复断行、连字符断词和明显 OCR/排版错误；标点空格规范化。' +
-          '不改写句子，不翻译，不增删内容意思，不改变语序。段落可以合并或拆分，但保持先后顺序。\n\n段落（JSON 数组）：\n' +
+        maxTokens: Math.min(8000, Math.max(2000, Math.ceil(total * 0.45) + 400)),
+        system: '你负责从导入提取的原始文本里识别文章标题与正文。只识别和清洗，不创作。' + onlyJson,
+        user: '下面是从 PDF/文本导入提取的原始段落，可能混着页眉页脚、页码、版权行、水印、脚注、目录、作者/出处行和注释。请识别文章标题与正文：\n' +
+          '1. title：识别出的文章标题（通常在开头、独立一行）；没有明确标题就填空字符串，不要自己编标题。' +
+          (hintTitle ? '初步猜测的标题是「' + hintTitle + '」，可参考但以原文为准。' : '') + '\n' +
+          '2. paras：只保留正文段落。删掉页眉页脚、页码、版权、水印、目录、作者/出处行、无关注释，以及脚注编号标记和脚注内容本身；标题行不要再放进 paras。\n' +
+          '3. 合并断行与连字符断词、还原段落，修复明显 OCR/排版错误，标点空格规范化。\n' +
+          '4. 不改写、不翻译、不增删正文词句，不改变语序；拿不准是不是正文时宁可保留。段落可合并或拆分，保持先后顺序。\n\n' +
+          '原始段落（JSON 数组）：\n' +
           JSON.stringify(cleanParas) +
-          '\n\n返回 JSON：{"paras":["清洗后的段落", "..."]}。'
+          '\n\n返回 JSON：{"title":"识别出的标题，没有则空字符串","paras":["正文段落", "..."]}。'
       };
     }
     if (task === 'ask') {
@@ -225,10 +233,27 @@
     }
     if (task === 'clean') {
       if (!Array.isArray(data.paras)) throw new Error('bad shape');
-      var paras = data.paras.map(function (p) { return str(p, 40000).trim(); })
-        .filter(function (p) { return p.length > 0; });
+      // 旧格式只有 paras、没有 title：兼容，title 按空处理
+      var title = str(data.title, 120).trim();
+      var paras = [];
+      var totalLen = 0;
+      var truncated = false;
+      for (var ci = 0; ci < data.paras.length; ci++) {
+        var p = str(data.paras[ci], 30000).trim();
+        if (!p) continue;
+        if (totalLen + p.length > 30000) {
+          p = p.slice(0, 30000 - totalLen).trim();
+          truncated = true;
+          if (p) paras.push(p);
+          break;
+        }
+        paras.push(p);
+        totalLen += p.length;
+      }
       if (!paras.length) throw new Error('bad shape');
-      return { paras: paras };
+      var out = { title: title, paras: paras };
+      if (truncated) out.truncated = true;
+      return out;
     }
     if (task === 'ask') {
       var kind = data.kind === '句式' ? '句式' : '词组';
@@ -627,6 +652,72 @@
     step();
   }
 
+
+  /* AI 是否已配置：站长模式看访问码，自带 key 按服务看对应 key */
+  function configured(s) {
+    s = s || settings();
+    if (s.mode === 'byok') {
+      if (s.aiProvider === 'openai') return !!s.oaKey;
+      if (s.aiProvider === 'custom') return !!(s.customBase && s.customKey && s.customModel);
+      return !!s.dsKey;
+    }
+    return !!s.code;
+  }
+
+  /* 导入校对页是否自动清洗：已配置、用户还没手动编辑、不是编辑已有文章时才跑 */
+  function shouldAutoClean(state) {
+    state = state || {};
+    return !!(state.configured && !state.edited && !state.editing);
+  }
+
+  /* AI 清洗（识别标题+正文）：单次上限 18000 字，长文按段分块顺序调用再合并，
+     标题取第一块识别结果。超长单段硬切。最多 10 块（约 12 万字），再长请拆分。 */
+  var CLEAN_CHUNK = 12000;
+  var CLEAN_MAX_CHUNKS = 10;
+  function chunkParas(paras) {
+    var chunks = [], cur = [], curLen = 0;
+    (paras || []).forEach(function (para) {
+      var pieces = [];
+      var t = String(para || '');
+      while (t.length > CLEAN_CHUNK) { pieces.push(t.slice(0, CLEAN_CHUNK)); t = t.slice(CLEAN_CHUNK); }
+      pieces.push(t);
+      pieces.forEach(function (piece) {
+        if (curLen + piece.length > CLEAN_CHUNK && cur.length) {
+          chunks.push(cur); cur = []; curLen = 0;
+        }
+        cur.push(piece); curLen += piece.length;
+      });
+    });
+    if (cur.length) chunks.push(cur);
+    return chunks;
+  }
+
+  function clean(paras, title) {
+    var chunks = chunkParas(paras);
+    if (!chunks.length || !chunks.join('').trim()) {
+      return Promise.reject(new Error('先有内容再清洗'));
+    }
+    if (chunks.length > CLEAN_MAX_CHUNKS) {
+      return Promise.reject(new Error('文章太长，AI 清洗一次处理不了，先拆分一下'));
+    }
+    var result = { title: '', paras: [] };
+    var chain = Promise.resolve();
+    chunks.forEach(function (chunk, idx) {
+      chain = chain.then(function () {
+        return call('clean', { paras: chunk, title: idx === 0 ? (title || '') : '' })
+          .then(function (data) {
+            if (!data || !Array.isArray(data.paras) || !data.paras.length) {
+              throw new Error('AI 清洗返回为空，原文未动');
+            }
+            if (idx === 0 && data.title) result.title = data.title;
+            result.paras = result.paras.concat(data.paras);
+            if (data.truncated) result.truncated = true;
+          });
+      });
+    });
+    return chain.then(function () { return result; });
+  }
+
   window.AI = {
     settings: settings,
     saveSettings: saveSettings,
@@ -637,7 +728,9 @@
     ask: function (selection, sentence, title) {
       return call('ask', { selection: selection, sentence: sentence, title: title || '' });
     },
-    clean: function (paras) { return call('clean', { paras: paras }); },
+    clean: clean,
+    configured: configured,
+    shouldAutoClean: shouldAutoClean,
     tts: tts,
     ttsCredential: ttsCredential,
     prefetch: prefetch,
@@ -646,7 +739,10 @@
       extractJson: extractJson,
       normalize: normalize,
       customChatUrl: customChatUrl,
-      byokChatTarget: byokChatTarget
+      byokChatTarget: byokChatTarget,
+      configured: configured,
+      shouldAutoClean: shouldAutoClean,
+      chunkParas: chunkParas
     }
   };
 })();

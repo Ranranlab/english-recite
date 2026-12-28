@@ -846,8 +846,11 @@
   }
 
   var revParas = null, revSrc = '', revClearArmed = false;
+  var revEdited = false;   // 用户在校对页手动改过（自动清洗不许覆盖）
+  var revCleanSeq = 0;     // 清洗请求序号，过期结果丢弃
 
   function buildPreview(paras, srcLabel) {
+    var rawParas = paras.slice();   // 含标题行/页眉的原始提取，交给 AI 识别
     var title = guessTitle(paras, srcLabel);
     // 第一行若明显是标题（短、无句末标点），从正文里摘掉，避免标题占一整句
     if (paras.length > 1) {
@@ -867,9 +870,55 @@
     onProgress('');
     document.getElementById('prevBox').style.display = 'block';
     document.getElementById('artTitleInput').value = title;
+    revEdited = false;
     renderRev();
     setImportMode(true);
     document.getElementById('impConfirm').textContent = '导入这篇';
+    maybeAutoClean(rawParas, title);
+  }
+
+  /* AI 清洗（识别标题+正文）：自动与手动共用。
+     自动跑时若用户中途手动编辑，结果丢弃，不覆盖。 */
+  function runAiClean(auto, paras, titleHint) {
+    if (!window.AI) return;
+    var seq = ++revCleanSeq;
+    var hint = document.querySelector('#importSheet .rev-hint');
+    var hintBefore = hint ? hint.textContent : '';
+    var btn = document.getElementById('revAiClean');
+    if (hint) hint.textContent = 'AI 正在识别标题和正文…';
+    if (btn) { btn.disabled = true; btn.textContent = 'AI 清洗中…'; }
+    window.AI.clean(paras.slice(), titleHint || '').then(function (data) {
+      if (seq !== revCleanSeq) return;
+      if (auto && revEdited) {   // 清洗期间用户已手动改，保留用户版本
+        if (hint) hint.textContent = hintBefore;
+        renderRev();
+        return;
+      }
+      if (!data || !Array.isArray(data.paras) || !data.paras.length) {
+        throw new Error('AI 清洗返回为空，原文未动');
+      }
+      revParas = data.paras;
+      if (data.title) document.getElementById('artTitleInput').value = data.title;
+      if (hint) hint.textContent = 'AI 已识别标题和正文，请核对。页眉页脚、粘在一起的段落，删掉或并入上一段就行。';
+      renderRev();
+      toast(data.truncated ? '已清洗（内容过长，尾部已截断，请核对）' : '已清洗，请核对');
+    }).catch(function (e) {
+      if (seq !== revCleanSeq) return;
+      if (hint) hint.textContent = hintBefore;
+      toast((e && e.message ? e.message : 'AI 清洗失败，原文未动') +
+        (auto ? '，可点「AI 清洗」重试' : ''));
+      renderRev();   // 恢复按钮状态
+    });
+  }
+
+  function maybeAutoClean(rawParas, title) {
+    if (!window.AI || !window.AI.shouldAutoClean) return;
+    var ok = window.AI.shouldAutoClean({
+      configured: window.AI.configured(),
+      edited: revEdited,
+      editing: !!editingId
+    });
+    if (ok) runAiClean(true, rawParas, title);
   }
 
   /* 导入后编辑：复用校对页，段落文本回填，保存时重新分句 */
@@ -883,6 +932,7 @@
     onProgress('');
     document.getElementById('prevBox').style.display = 'block';
     document.getElementById('artTitleInput').value = cur.title;
+    revEdited = false; revCleanSeq++;
     var hint = document.querySelector('#importSheet .rev-hint');
     if (hint) hint.textContent = '直接改段落就行。保存后重新分句，没变过的句子保留原来的掌握度，改过的按生句算。';
     setImportMode(true);
@@ -986,6 +1036,7 @@
     rb.addEventListener('input', function (e) {
       var ta = e.target;
       if (!ta || ta.tagName !== 'TEXTAREA' || ta.className.indexOf('rev-ta') < 0) return;
+      revEdited = true;
       revParas[+ta.dataset.i] = ta.value;
       autoGrow(ta);
       revStats();
@@ -997,26 +1048,12 @@
       var i = b.dataset.i !== undefined ? +b.dataset.i : -1;
       if (act === 'ai-clean') {
         if (!window.AI) return;
-        var joined = revParas.join('').trim();
-        if (!joined) { toast('先有内容再清洗'); return; }
-        b.disabled = true;
-        b.textContent = 'AI 清洗中…';
-        window.AI.clean(revParas.slice()).then(function (data) {
-          if (!data || !Array.isArray(data.paras) || !data.paras.length) {
-            throw new Error('AI 清洗返回为空，原文未动');
-          }
-          revParas = data.paras;
-          renderRev();
-          toast('已清洗，请核对');
-        }).catch(function (e) {
-          toast(e && e.message ? e.message : 'AI 清洗失败，原文未动');
-          if (document.body.contains(b)) {
-            b.disabled = false;
-            b.textContent = 'AI 清洗';
-          }
-        });
+        if (!revParas.join('').trim()) { toast('先有内容再清洗'); return; }
+        runAiClean(false, revParas,
+          (document.getElementById('artTitleInput').value || '').trim());
       }
       else if (act === 'del') {
+        revEdited = true;
         if (b.dataset.armed !== '1') {
           b.dataset.armed = '1'; b.textContent = '确定？';
           setTimeout(function () { b.dataset.armed = '0'; if (b.parentNode) b.textContent = '删除'; }, 2600);
@@ -1025,13 +1062,16 @@
         revParas.splice(i, 1); renderRev();
       }
       else if (act === 'up') {
+        revEdited = true;
         revParas[i - 1] = (revParas[i - 1] + ' ' + revParas[i]).replace(/\s+/g, ' ').trim();
         revParas.splice(i, 1); renderRev();
       } else if (act === 'add') {
+        revEdited = true;
         revParas.push(''); renderRev();
         var tas = rb.querySelectorAll('.rev-ta');
         if (tas.length) tas[tas.length - 1].focus();
       } else if (act === 'clear') {
+        revEdited = true;
         if (!revClearArmed) {
           revClearArmed = true;
           b.textContent = '确定清空？';
@@ -1042,6 +1082,9 @@
         revParas = [''];
         renderRev();
       }
+    });
+    document.getElementById('artTitleInput').addEventListener('input', function () {
+      revEdited = true;
     });
     document.getElementById('btnImportArt').addEventListener('click', openImport);
     document.getElementById('impCancel').addEventListener('click', function () {
