@@ -111,7 +111,8 @@
     return idbPromise;
   }
   function idbGet(key) {
-    return idb().then(function (db) {
+    var timeout = new Promise(function (resolve) { setTimeout(function(){ resolve(null); }, 800); });
+    return Promise.race([timeout, idb().then(function (db) {
       if (!db) return null;
       return new Promise(function (resolve) {
         try {
@@ -120,7 +121,7 @@
           req.onerror = function () { resolve(null); };
         } catch (e) { resolve(null); }
       });
-    });
+    })]);
   }
   function idbPut(key, blob) {
     return idb().then(function (db) {
@@ -201,6 +202,7 @@
   }
 
   function tts(text, speed, opts) {
+    prefetchQueue = [];   // 用户点击优先，停掉本轮预合成
     userInFlight++;
     var done = function () { userInFlight--; };
     var promise = getTts(text, speed, opts);
@@ -214,7 +216,7 @@
   function prefetch(texts, speed) {
     var s = settings();
     if (!s.code || !s.ttsOn || !texts || !texts.length) return;
-    prefetchQueue = texts.slice(0, 5).map(function (t) { return { text: t, speed: speed }; });
+    prefetchQueue = texts.slice(0, 3).map(function (t) { return { text: t, speed: speed }; });
     if (!prefetchRunning) runPrefetch();
   }
   function runPrefetch() {
@@ -226,7 +228,7 @@
       if (userInFlight > 0) { setTimeout(step, 250); return; }
       var item = prefetchQueue.shift();
       getTts(item.text, item.speed).then(function () {
-        setTimeout(step, 300);
+        setTimeout(step, 900);
       }, function () {
         prefetchQueue = [];
         prefetchRunning = false;
