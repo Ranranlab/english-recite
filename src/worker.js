@@ -235,7 +235,7 @@ async function handleAi(request, env) {
     clearTimeout(timer);
   }
   if (!upstream.ok) {
-    return jsonResponse({ error: 'AI 服务暂时不可用（上游 ' + upstream.status + '）' }, 502);
+    return upstreamError(upstream, 'AI 服务暂时不可用');
   }
   var data;
   try {
@@ -250,6 +250,19 @@ async function handleAi(request, env) {
   } catch (e) {
     return jsonResponse({ error: 'AI 返回内容解析失败，再试一次' }, 502);
   }
+}
+
+async function upstreamError(upstream, label) {
+  var detail = '';
+  try {
+    var t = await upstream.text();
+    try {
+      var j = JSON.parse(t);
+      detail = (j && (j.message || (j.error && (j.error.message || j.error)) || j.code)) || '';
+    } catch (e) { detail = t; }
+  } catch (e) {}
+  detail = String(detail || '').replace(/\s+/g, ' ').slice(0, 160);
+  return jsonResponse({ error: label + '（上游 ' + upstream.status + (detail ? '：' + detail : '') + '）' }, 502);
 }
 
 async function handleTts(request, env) {
@@ -293,7 +306,7 @@ async function handleTts(request, env) {
     clearTimeout(timer);
   }
   if (!upstream.ok || !upstream.body) {
-    return jsonResponse({ error: '语音服务暂时不可用（上游 ' + upstream.status + '）' }, 502);
+    return upstreamError(upstream, '语音服务暂时不可用');
   }
   return new Response(upstream.body, {
     status: 200,
