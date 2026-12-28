@@ -233,7 +233,7 @@
       if (!window.pdfjsLib) { reject(new Error('PDF 解析库没加载好，刷新页面再试')); return; }
       var fr = new FileReader();
       fr.onload = function () {
-        var task = window.pdfjsLib.getDocument({ data: new Uint8Array(fr.result) });
+        var task = window.pdfjsLib.getDocument({ data: new Uint8Array(fr.result), isEvalSupported: false });
         task.promise.then(function (pdf) {
           var pages = [], i = 1;
           function next() {
