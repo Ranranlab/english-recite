@@ -227,8 +227,8 @@ function speak(text, rate, btnEl, opts){
   if (isWord) rate = 0.92;   // 单个单词保持原速，不吃语速滑杆
   else if (opts && typeof opts.speed === 'number') rate = opts.speed;
   else if (s && typeof s.ttsSpeed === 'number') rate = s.ttsSpeed;
-  var hasCode = s && (s.code || (opts && opts.code));
-  if (!hasCode || (!s.ttsOn && !(opts && opts.force))) { browserSpeak(text, rate); return; }
+  var hasCred = s && window.AI.ttsCredential(s, opts);
+  if (!hasCred || (!s.ttsOn && !(opts && opts.force))) { browserSpeak(text, rate); return; }
   if (HAS_TTS) { try { window.speechSynthesis.cancel(); } catch (e) {} }
   if (!aiAudio) aiAudio = new Audio();
   var seq = ++aiSeq;
@@ -753,6 +753,31 @@ function renderAiVoiceOptions(provider, selected){
   if (voice.value !== selected) voice.value = list[0][0];
   aiVoiceDraft[provider] = voice.value;
 }
+/* 按使用方式 / AI 服务 / 语音服务显隐设置行。
+   语音和 AI 可能不是同一家：某家的 key 行只要任一处需要就显示。 */
+function syncAiSettingsUI(){
+  var mode = document.getElementById('aiMode').value === 'byok' ? 'byok' : 'owner';
+  var aiProvider = document.getElementById('aiProvider').value;
+  var ttsProvider = document.getElementById('aiTtsProvider').value;
+  var byok = mode === 'byok';
+  function show(id, on){
+    var el = document.getElementById(id);
+    if (el) el.style.display = on ? '' : 'none';
+  }
+  show('aiProviderRow', byok);
+  show('aiModelRow', !byok || aiProvider === 'siliconflow');
+  show('aiOaModelRow', byok && aiProvider === 'openai');
+  show('aiCustomBaseRow', byok && aiProvider === 'custom');
+  show('aiCustomModelRow', byok && aiProvider === 'custom');
+  show('aiCustomKeyRow', byok && aiProvider === 'custom');
+  show('aiSfKeyRow', byok && (aiProvider === 'siliconflow' || ttsProvider === 'siliconflow'));
+  show('aiOaKeyRow', byok && (aiProvider === 'openai' || ttsProvider === 'openai'));
+  show('aiCodeRow', !byok);
+  var hint = document.getElementById('aiHint');
+  if (hint) hint.textContent = byok
+    ? '自带 key 模式：key 只存在这台设备的浏览器里，AI 和语音都直连官方接口，不经过本站服务器，用你自己的余额。'
+    : 'AI 讲解、生词提取、智能清洗走硅基流动；语音可选 OpenAI。访问码只存在这台设备上。';
+}
 function fillAiSettings(){
   if (!window.AI) return;
   var s = window.AI.settings();
@@ -760,6 +785,16 @@ function fillAiSettings(){
   var code = document.getElementById('aiCode');
   var provider = document.getElementById('aiTtsProvider');
   var ttsState = document.getElementById('aiTtsState');
+  document.getElementById('aiMode').value = s.mode;
+  document.getElementById('aiProvider').value = s.aiProvider;
+  document.getElementById('aiSfKey').value = s.sfKey;
+  document.getElementById('aiOaKey').value = s.oaKey;
+  document.getElementById('aiCustomBase').value = s.customBase;
+  document.getElementById('aiCustomKey').value = s.customKey;
+  document.getElementById('aiCustomModel').value = s.customModel;
+  var oaModel = document.getElementById('aiOaModel');
+  oaModel.value = s.oaModel;
+  if (oaModel.value !== s.oaModel) oaModel.value = 'gpt-4o-mini';
   if (sel) sel.value = s.model;
   if (code) code.value = s.code;
   aiVoiceDraft.siliconflow = s.voiceSf;
@@ -771,10 +806,14 @@ function fillAiSettings(){
   if (speedVal) speedVal.textContent = Number(s.ttsSpeed).toFixed(2) + '×';
   renderAiVoiceOptions(s.ttsProvider, s.voice);
   if (ttsState) ttsState.textContent = s.ttsOn ? '开' : '关';
+  syncAiSettingsUI();
 }
+document.getElementById('aiMode').addEventListener('change', syncAiSettingsUI);
+document.getElementById('aiProvider').addEventListener('change', syncAiSettingsUI);
 document.getElementById('aiTtsProvider').addEventListener('change', function(){
   var provider = this.value === 'openai' ? 'openai' : 'siliconflow';
   renderAiVoiceOptions(provider, aiVoiceDraft[provider]);
+  syncAiSettingsUI();
 });
 document.getElementById('aiVoice').addEventListener('change', function(){
   var provider = document.getElementById('aiTtsProvider').value;
@@ -786,6 +825,14 @@ document.getElementById('aiSave').addEventListener('click', function(){
     ? 'openai' : 'siliconflow';
   aiVoiceDraft[provider] = document.getElementById('aiVoice').value;
   window.AI.saveSettings({
+    mode: document.getElementById('aiMode').value,
+    aiProvider: document.getElementById('aiProvider').value,
+    sfKey: document.getElementById('aiSfKey').value,
+    oaKey: document.getElementById('aiOaKey').value,
+    customBase: document.getElementById('aiCustomBase').value,
+    customKey: document.getElementById('aiCustomKey').value,
+    customModel: document.getElementById('aiCustomModel').value,
+    oaModel: document.getElementById('aiOaModel').value,
     model: document.getElementById('aiModel').value,
     code: document.getElementById('aiCode').value,
     ttsProvider: provider,
@@ -812,6 +859,9 @@ document.getElementById('aiVoiceTrial').addEventListener('click', function(){
   var code = document.getElementById('aiCode').value.trim();
   speak('The first follower is what transforms a lone nut into a leader.', 0.92, this,
         { provider: provider, voice: voice, code: code || undefined, force: true,
+          mode: document.getElementById('aiMode').value,
+          sfKey: document.getElementById('aiSfKey').value.trim() || undefined,
+          oaKey: document.getElementById('aiOaKey').value.trim() || undefined,
           speed: parseFloat(document.getElementById('aiSpeed').value) });
 });
 fillAiSettings();

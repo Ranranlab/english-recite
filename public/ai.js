@@ -1,6 +1,9 @@
 /* ============================================================
-   AI 前端：设置、调用 /api/ai、讲解缓存
-   访问码只存本机 localStorage，密钥在 Cloudflare 后端
+   AI 前端：设置、AI 调用、讲解缓存
+   站长模式（owner）：走本站 /api/ai、/api/tts，访问码只存本机
+     localStorage，密钥在 Cloudflare 后端。
+   自带 key 模式（byok）：浏览器直连硅基流动 / OpenAI / 自定义
+     OpenAI 兼容接口，key 只存本机 localStorage，不经本站服务器。
    ============================================================ */
 (function () {
   'use strict';
@@ -14,6 +17,18 @@
     return provider === 'openai' ? 'openai' : 'siliconflow';
   }
 
+  function pickMode(mode) {
+    return mode === 'byok' ? 'byok' : 'owner';
+  }
+
+  function pickAiProvider(provider) {
+    return (provider === 'openai' || provider === 'custom') ? provider : 'siliconflow';
+  }
+
+  function strField(v) {
+    return typeof v === 'string' ? v.trim() : '';
+  }
+
   function settings() {
     var o = {};
     try { o = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) {}
@@ -23,6 +38,14 @@
       : ((typeof o.voice === 'string' && o.voice) ? o.voice : 'claire');
     var voiceOa = (typeof o.voiceOa === 'string' && o.voiceOa) ? o.voiceOa : 'nova';
     return {
+      mode: pickMode(o.mode),
+      aiProvider: pickAiProvider(o.aiProvider),
+      sfKey: strField(o.sfKey),
+      oaKey: strField(o.oaKey),
+      customBase: strField(o.customBase),
+      customKey: strField(o.customKey),
+      customModel: strField(o.customModel),
+      oaModel: strField(o.oaModel) || 'gpt-4o-mini',
       model: typeof o.model === 'string' && o.model ? o.model : DEFAULT_MODEL,
       code: typeof o.code === 'string' ? o.code : '',
       ttsProvider: ttsProvider,
@@ -37,6 +60,14 @@
 
   function saveSettings(partial) {
     var next = settings();
+    if (partial && typeof partial.mode === 'string') next.mode = pickMode(partial.mode);
+    if (partial && typeof partial.aiProvider === 'string') {
+      next.aiProvider = pickAiProvider(partial.aiProvider);
+    }
+    ['sfKey', 'oaKey', 'customBase', 'customKey', 'customModel', 'oaModel'].forEach(function (k) {
+      if (partial && typeof partial[k] === 'string') next[k] = partial[k].trim();
+    });
+    if (!next.oaModel) next.oaModel = 'gpt-4o-mini';
     if (partial && typeof partial.model === 'string') next.model = partial.model;
     if (partial && typeof partial.code === 'string') next.code = partial.code.trim();
     if (partial && typeof partial.ttsProvider === 'string') {
@@ -58,8 +89,256 @@
     return next;
   }
 
+  /* ---------- prompt 构建 / JSON 提取 / 规整 ----------
+     自带 key 直连时在前端做，与 src/worker.js 那份保持行为一致 */
+  var VOCAB_TYPES = ['单词', '词组', '习语', '搭配'];
+
+  /* 模型偶尔会带 ```json 围栏或前后废话，截取首尾大括号再解析 */
+  function extractJson(text) {
+    var t = String(text || '').trim();
+    t = t.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+    var start = t.indexOf('{');
+    var end = t.lastIndexOf('}');
+    if (start < 0 || end <= start) throw new Error('no json object');
+    return JSON.parse(t.slice(start, end + 1));
+  }
+
+  function badRequest(message) {
+    var e = new Error(message);
+    e.status = 400;
+    return e;
+  }
+
+  function str(v, max) {
+    return typeof v === 'string' ? v.slice(0, max) : '';
+  }
+
+  /* 按 task 组 prompt，返回 { system, user, maxTokens } */
+  function buildPrompt(task, body) {
+    var onlyJson = '只返回一个 JSON 对象，不要 markdown 围栏，不要任何解释文字。';
+    if (task === 'explain') {
+      var sentence = str(body.sentence, 1000).trim();
+      if (!sentence) throw badRequest('缺少要讲解的句子');
+      var context = str(body.context, 2000).trim();
+      return {
+        maxTokens: 800,
+        system: '你是一位耐心的英语老师，帮中国学生背诵英文演讲稿。讲解简洁准确，用中文。' + onlyJson,
+        user: '讲解这句英文：\n' + sentence +
+          (context ? '\n\n上下文：\n' + context : '') +
+          '\n\n返回 JSON：{"translation":"整句中文翻译","points":[{"term":"难词或词组","note":"中文释义和用法要点"}],"grammar":"句式结构说明，一两句"}。points 最多 4 个，只挑真正值得记的；没有难词就给空数组。'
+      };
+    }
+    if (task === 'vocab') {
+      var title = str(body.title, 200).trim();
+      var text = str(body.text, 12000).trim();
+      if (!text) throw badRequest('缺少文章内容');
+      return {
+        maxTokens: 2500,
+        system: '你是一位英语词汇老师，从文章里挑值得背诵的表达。释义准确简洁，用中文。' + onlyJson,
+        user: '从下面这篇文章里挑 8-15 个最值得背的单词、词组、习语或搭配（跳过太基础的词），做成词条卡。\n' +
+          (title ? '文章标题：' + title + '\n' : '') +
+          '\n文章：\n' + text +
+          '\n\n返回 JSON：{"items":[{"term":"表达原文","type":"单词|词组|习语|搭配","ipa":"音标，没有把握就填 —","cn":"中文释义","en":"英文释义","ex":"例句，必须原样取自原文中的句子","cloze":"把 ex 里的 term 挖空为 ____ 后的句子","note":"记忆要点或易错点，一句"}]}。ex 不许改写原文；cloze 只挖 term 本身。'
+      };
+    }
+    if (task === 'clean') {
+      var paras = body.paras;
+      if (!Array.isArray(paras) || !paras.length) throw badRequest('缺少段落内容');
+      if (paras.length > 200) throw badRequest('段落太多，先拆分一下');
+      var total = paras.reduce(function (n, p) {
+        return n + (typeof p === 'string' ? p.length : 0);
+      }, 0);
+      if (total > 40000) throw badRequest('文章太长，AI 清洗一次处理不了，先拆分一下');
+      var cleanParas = paras.map(function (p) { return str(p, 40000); });
+      if (!cleanParas.join('').trim()) throw badRequest('段落内容是空的');
+      return {
+        maxTokens: 4000,
+        system: '你负责清洗英文文章的排版残留。只清洗，不创作。' + onlyJson,
+        user: '清洗下面这些段落，只做这几件事：删掉脚注数字标记（如句中孤立的 1、2、3）、页眉页脚残留、页码；修复断行、连字符断词和明显 OCR/排版错误；标点空格规范化。' +
+          '不改写句子，不翻译，不增删内容意思，不改变语序。段落可以合并或拆分，但保持先后顺序。\n\n段落（JSON 数组）：\n' +
+          JSON.stringify(cleanParas) +
+          '\n\n返回 JSON：{"paras":["清洗后的段落", "..."]}。'
+      };
+    }
+    if (task === 'ask') {
+      var selection = str(body.selection, 500).trim();
+      if (!selection) throw badRequest('先选中要问的词或句式');
+      var sent = str(body.sentence, 1500).trim();
+      var artTitle = str(body.title, 200).trim();
+      return {
+        maxTokens: 900,
+        system: '你是一位耐心的英语老师，帮中国学生背诵英文演讲稿。学生划选了句中一部分，你结合整句上下文讲解。讲解简洁准确，用中文。' + onlyJson,
+        user: (artTitle ? '文章标题：' + artTitle + '\n' : '') +
+          '整句：' + (sent || selection) + '\n学生选中的部分：「' + selection + '」\n\n' +
+          '先判断选中部分的类型：是词、词组或习语（大致不超过 6 个词）→ kind 填「词组」；' +
+          '是较长的片段、句式或语法结构 → kind 填「句式」。\n' +
+          '返回 JSON：{"kind":"词组|句式","title":"词组时填原形或原文；句式时填句式名称，如 not only...but also 倒装",' +
+          '"ipa":"词组时填音标，没把握填 —；句式时填 —",' +
+          '"cn":"词组时填中文释义；句式时一句话说清这个结构表达什么",' +
+          '"detail":"词组时讲用法、搭配、易错点，2-4 句；句式时拆结构讲语法，3-5 句",' +
+          '"example":"例句，优先用上面的整句原句"}。'
+      };
+    }
+    throw badRequest('不认识的 AI 任务');
+  }
+
+  /* 校验并规整模型返回，形状不对就抛错走 502 */
+  function normalize(task, data) {
+    if (!data || typeof data !== 'object') throw new Error('bad shape');
+    if (task === 'explain') {
+      var translation = str(data.translation, 2000).trim();
+      if (!translation) throw new Error('bad shape');
+      var points = Array.isArray(data.points) ? data.points.slice(0, 4).map(function (p) {
+        return { term: str(p && p.term, 200), note: str(p && p.note, 500) };
+      }).filter(function (p) { return p.term; }) : [];
+      return { translation: translation, points: points, grammar: str(data.grammar, 1000) };
+    }
+    if (task === 'vocab') {
+      if (!Array.isArray(data.items)) throw new Error('bad shape');
+      var items = data.items.slice(0, 15).map(function (it) {
+        it = it || {};
+        var term = str(it.term, 200).trim();
+        var ex = str(it.ex, 1000).trim();
+        var cloze = str(it.cloze, 1000).trim();
+        if (!cloze || cloze.indexOf('____') < 0) {
+          cloze = ex && term
+            ? ex.replace(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '____')
+            : ex;
+        }
+        return {
+          term: term,
+          type: VOCAB_TYPES.indexOf(it.type) >= 0 ? it.type : '单词',
+          ipa: str(it.ipa, 200).trim() || '—',
+          cn: str(it.cn, 500),
+          en: str(it.en, 500),
+          ex: ex,
+          cloze: cloze,
+          note: str(it.note, 500)
+        };
+      }).filter(function (it) { return it.term && it.cn; });
+      if (!items.length) throw new Error('bad shape');
+      return { items: items };
+    }
+    if (task === 'clean') {
+      if (!Array.isArray(data.paras)) throw new Error('bad shape');
+      var paras = data.paras.map(function (p) { return str(p, 40000).trim(); })
+        .filter(function (p) { return p.length > 0; });
+      if (!paras.length) throw new Error('bad shape');
+      return { paras: paras };
+    }
+    if (task === 'ask') {
+      var kind = data.kind === '句式' ? '句式' : '词组';
+      var title = str(data.title, 300).trim();
+      var cn = str(data.cn, 500).trim();
+      if (!title || !cn) throw new Error('bad shape');
+      return {
+        kind: kind,
+        title: title,
+        ipa: kind === '句式' ? '—' : (str(data.ipa, 200).trim() || '—'),
+        cn: cn,
+        detail: str(data.detail, 2000).trim(),
+        example: str(data.example, 1500).trim()
+      };
+    }
+    throw new Error('bad shape');
+  }
+
+  /* 自定义接口地址兼容三种填法：
+     https://api.deepseek.com / https://api.deepseek.com/v1 /
+     https://api.deepseek.com/v1/chat/completions */
+  function customChatUrl(base) {
+    var b = String(base || '').trim().replace(/\/+$/, '');
+    if (!b) return '';
+    if (/\/chat\/completions$/.test(b)) return b;
+    return b + '/chat/completions';
+  }
+
+  /* 自带 key 模式下 chat 请求打到哪、用谁的 key 和模型；缺项抛中文提示 */
+  function byokChatTarget(s) {
+    if (s.aiProvider === 'openai') {
+      if (!s.oaKey) throw new Error('先去「我的」里填 OpenAI 的 API key');
+      if (!s.oaModel) throw new Error('先去「我的」里选 OpenAI 模型');
+      return { url: 'https://api.openai.com/v1/chat/completions', key: s.oaKey, model: s.oaModel };
+    }
+    if (s.aiProvider === 'custom') {
+      if (!s.customBase) throw new Error('先去「我的」里填自定义接口地址');
+      if (!s.customKey) throw new Error('先去「我的」里填自定义接口的 API key');
+      if (!s.customModel) throw new Error('先去「我的」里填自定义模型名');
+      return { url: customChatUrl(s.customBase), key: s.customKey, model: s.customModel };
+    }
+    if (!s.sfKey) throw new Error('先去「我的」里填硅基流动的 API key');
+    return { url: 'https://api.siliconflow.cn/v1/chat/completions', key: s.sfKey, model: s.model };
+  }
+
+  function upstreamDetail(data, fallbackText) {
+    var detail = '';
+    if (data) {
+      detail = data.message || (data.error && (data.error.message || data.error)) || data.code || '';
+    }
+    if (!detail && fallbackText) detail = fallbackText;
+    return String(detail || '').replace(/\s+/g, ' ').slice(0, 160);
+  }
+
+  function callByok(task, payload, s) {
+    var target, prompt;
+    try {
+      target = byokChatTarget(s);
+      prompt = buildPrompt(task, payload || {});
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    var body = {
+      model: target.model,
+      messages: [
+        { role: 'system', content: prompt.system },
+        { role: 'user', content: prompt.user }
+      ]
+    };
+    if (/^gpt-5/.test(target.model)) {
+      // gpt-5 系列只认 max_completion_tokens，且 temperature 只能取默认值
+      body.max_completion_tokens = prompt.maxTokens;
+    } else {
+      body.temperature = 0.3;
+      body.max_tokens = prompt.maxTokens;
+    }
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 60000) : null;
+    var clear = function () { if (timer) clearTimeout(timer); };
+    return fetch(target.url, {
+      method: 'POST',
+      signal: ctl ? ctl.signal : undefined,
+      headers: {
+        'content-type': 'application/json',
+        'authorization': 'Bearer ' + target.key
+      },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        clear();
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) {}
+        if (!res.ok) {
+          var detail = upstreamDetail(data, text);
+          throw new Error('AI 服务暂时不可用（上游 ' + res.status +
+            (detail ? '：' + detail : '') + '）');
+        }
+        var content = data && data.choices && data.choices[0] &&
+          data.choices[0].message && data.choices[0].message.content;
+        try {
+          return normalize(task, extractJson(content));
+        } catch (e) {
+          throw new Error('AI 返回内容解析失败，再试一次');
+        }
+      });
+    }, function () {
+      clear();
+      throw new Error('AI 服务连接超时或网络不通，稍后再试');
+    });
+  }
+
   function call(task, payload) {
     var s = settings();
+    if (s.mode === 'byok') return callByok(task, payload, s);
     if (!s.code) {
       return Promise.reject(new Error('先去「我的」里填 AI 访问码'));
     }
@@ -114,7 +393,7 @@
   }
 
   /* ---------- AI 语音（硅基流动 CosyVoice2 / OpenAI） ---------- */
-  var ttsCache = {};   // key: provider|voice|speed|text -> blob URL，本次打开期间有效
+  var ttsCache = {};   // key: mode|provider|voice|speed|text -> blob URL，本次打开期间有效
   var ttsInflight = {}; // key -> Promise，预合成与点击同句时共享一个请求
   var userInFlight = 0; // 用户主动点击的请求数，预合成要让路
 
@@ -204,16 +483,96 @@
     });
   }
 
+  var SF_TTS_MODEL = 'FunAudioLLM/CosyVoice2-0.5B';
+  var OA_TTS_INSTRUCTIONS = 'Read clearly and naturally, like a friendly English teacher. ' +
+    'Slightly slow, with clear pronunciation for a learner.';
+
+  /* 自带 key 模式：浏览器直连语音接口，429 退避重试与后端一致 */
+  function fetchTtsDirect(key, text, provider, voice, sp, apiKey) {
+    var isOpenAi = provider === 'openai';
+    var url = isOpenAi ? 'https://api.openai.com/v1/audio/speech'
+                       : 'https://api.siliconflow.cn/v1/audio/speech';
+    var payload = isOpenAi ? {
+      model: 'gpt-4o-mini-tts',
+      input: String(text).slice(0, 600),
+      voice: voice,
+      response_format: 'mp3',
+      speed: Math.min(1.3, Math.max(0.7, sp)),
+      instructions: OA_TTS_INSTRUCTIONS
+    } : {
+      model: SF_TTS_MODEL,
+      input: String(text).slice(0, 600),
+      voice: SF_TTS_MODEL + ':' + voice,
+      response_format: 'mp3',
+      speed: Math.min(1.3, Math.max(0.7, sp))
+    };
+    var waits = [6000, 15000, 25000];
+    function attempt(n) {
+      var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = ctl ? setTimeout(function () { ctl.abort(); }, 60000) : null;
+      var clear = function () { if (timer) clearTimeout(timer); };
+      return fetch(url, {
+        method: 'POST',
+        signal: ctl ? ctl.signal : undefined,
+        headers: {
+          'content-type': 'application/json',
+          'authorization': 'Bearer ' + apiKey
+        },
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        if (res.status === 429 && n < waits.length) {
+          clear();
+          return new Promise(function (r) { setTimeout(r, waits[n]); })
+            .then(function () { return attempt(n + 1); });
+        }
+        if (!res.ok) {
+          return res.text().then(function (t) {
+            clear();
+            var data = null;
+            try { data = JSON.parse(t); } catch (e) {}
+            var detail = upstreamDetail(data, t);
+            throw new Error('语音服务暂时不可用（上游 ' + res.status +
+              (detail ? '：' + detail : '') + '）');
+          });
+        }
+        return res.blob().then(function (blob) { clear(); return blob; });
+      }, function () {
+        clear();
+        throw new Error('语音请求超时或网络不通');
+      });
+    }
+    return attempt(0).then(function (blob) {
+      if (!blob || blob.size < 200) throw new Error('语音服务返回了空音频');
+      idbPut(key, blob);
+      var url2 = URL.createObjectURL(blob);
+      ttsCache[key] = url2;
+      return url2;
+    });
+  }
+
   /* 取音频：内存 -> IndexedDB -> 网络。同 key 并发只发一个请求。 */
   function getTts(text, speed, opts) {
     var s = settings();
-    var code = (opts && opts.code) || s.code;
-    if (!code) return Promise.reject(new Error('先去「我的」里填 AI 访问码'));
+    var mode = pickMode((opts && opts.mode) || s.mode);
     var provider = pickProvider((opts && opts.provider) || s.ttsProvider);
     var voice = (opts && opts.voice) ||
       (provider === 'openai' ? s.voiceOa : s.voiceSf);
     var sp = typeof speed === 'number' && isFinite(speed) ? speed : 1;
-    var key = provider + '|' + voice + '|' + sp + '|' + text;
+    var code = (opts && opts.code) || s.code;
+    var apiKey = '';
+    if (mode === 'byok') {
+      apiKey = provider === 'openai'
+        ? ((opts && opts.oaKey) || s.oaKey)
+        : ((opts && opts.sfKey) || s.sfKey);
+      if (!apiKey) {
+        return Promise.reject(new Error(provider === 'openai'
+          ? '先去「我的」里填 OpenAI 的 API key'
+          : '先去「我的」里填硅基流动的 API key'));
+      }
+    } else if (!code) {
+      return Promise.reject(new Error('先去「我的」里填 AI 访问码'));
+    }
+    var key = mode + '|' + provider + '|' + voice + '|' + sp + '|' + text;
     if (ttsCache[key]) return Promise.resolve(ttsCache[key]);
     if (ttsInflight[key]) return ttsInflight[key];
     var promise = idbGet(key).then(function (blob) {
@@ -222,7 +581,9 @@
         ttsCache[key] = url;
         return url;
       }
-      return fetchTts(key, text, provider, voice, sp, code);
+      return mode === 'byok'
+        ? fetchTtsDirect(key, text, provider, voice, sp, apiKey)
+        : fetchTts(key, text, provider, voice, sp, code);
     });
     ttsInflight[key] = promise;
     var clear = function () { if (ttsInflight[key] === promise) delete ttsInflight[key]; };
@@ -239,13 +600,25 @@
     return promise;
   }
 
+  /* 当前模式下语音凭据是否就绪（owner 看访问码，byok 看对应 key） */
+  function ttsCredential(s, opts) {
+    var mode = pickMode((opts && opts.mode) || s.mode);
+    if (mode === 'byok') {
+      var provider = pickProvider((opts && opts.provider) || s.ttsProvider);
+      return provider === 'openai'
+        ? ((opts && opts.oaKey) || s.oaKey)
+        : ((opts && opts.sfKey) || s.sfKey);
+    }
+    return (opts && opts.code) || s.code;
+  }
+
   /* 预合成：串行、间隔 300ms、失败立即停本轮（防 429），用户点击优先 */
   var prefetchQueue = [];
   var prefetchRunning = false;
   function prefetch(texts, speed) {
     return;   // 硅基流动 L0 语音 RPM 太低，预合成会吃光额度，已停用
     var s = settings();
-    if (!s.code || !s.ttsOn || !texts || !texts.length) return;
+    if (!ttsCredential(s) || !s.ttsOn || !texts || !texts.length) return;
     prefetchQueue = texts.slice(0, 3).map(function (t) { return { text: t, speed: speed }; });
     if (!prefetchRunning) runPrefetch();
   }
@@ -254,7 +627,7 @@
     var step = function () {
       if (!prefetchQueue.length) { prefetchRunning = false; return; }
       var s = settings();
-      if (!s.code || !s.ttsOn) { prefetchQueue = []; prefetchRunning = false; return; }
+      if (!ttsCredential(s) || !s.ttsOn) { prefetchQueue = []; prefetchRunning = false; return; }
       if (userInFlight > 0) { setTimeout(step, 250); return; }
       var item = prefetchQueue.shift();
       getTts(item.text, item.speed).then(function () {
@@ -279,6 +652,14 @@
     },
     clean: function (paras) { return call('clean', { paras: paras }); },
     tts: tts,
-    prefetch: prefetch
+    ttsCredential: ttsCredential,
+    prefetch: prefetch,
+    _test: {
+      buildPrompt: buildPrompt,
+      extractJson: extractJson,
+      normalize: normalize,
+      customChatUrl: customChatUrl,
+      byokChatTarget: byokChatTarget
+    }
   };
 })();
