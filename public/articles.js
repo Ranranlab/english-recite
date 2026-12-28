@@ -684,13 +684,13 @@
     document.getElementById('artTitleInput').value = cur.title;
     var hint = document.querySelector('#importSheet .rev-hint');
     if (hint) hint.textContent = '直接改段落就行。保存后重新分句，没变过的句子保留原来的掌握度，改过的按生句算。';
-    renderRev();
     setImportMode(true);
     var h3 = document.querySelector('#importSheet h3');
     if (h3) h3.textContent = '编辑文章';
     document.getElementById('impConfirm').textContent = '保存修改';
     document.getElementById('importSheet').classList.add('open');
     document.body.style.overflow = 'hidden';
+    renderRev();
   }
 
   /* 按句子原文匹配，把旧掌握度搬到新分句上（同文多句按出现顺序配对） */
@@ -752,6 +752,9 @@
       '<button class="rev-act del" id="revClear">清空全部</button></div>';
     body.innerHTML = html;
     body.querySelectorAll('.rev-ta').forEach(autoGrow);
+    requestAnimationFrame(function () {
+      body.querySelectorAll('.rev-ta').forEach(autoGrow);
+    });
     revStats();
   }
 
