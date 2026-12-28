@@ -186,14 +186,26 @@ function toast(msg){
 }
 var HAS_TTS = !!window.speechSynthesis;
 function browserSpeak(text, rate){
-  if (!HAS_TTS) return;
+  if (!HAS_TTS) { toast('这台设备不支持浏览器语音'); return; }
   try {
+    var synth = window.speechSynthesis;
     var u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-GB';
+    u.lang = 'en-US';
     u.rate = rate || 0.92;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+    var voices = synth.getVoices() || [];
+    var en = voices.filter(function(v){ return /^en[-_]/i.test(v.lang); });
+    var pick = en.filter(function(v){ return /samantha|zira|google us english/i.test(v.name); })[0] || en[0];
+    if (pick) u.voice = pick;
+    u.onerror = function(){ toast('浏览器语音没出声，检查静音模式或填语音 key'); };
+    synth.cancel();
+    if (synth.paused) synth.resume();
+    /* iOS: cancel 后立刻 speak 会被吞，隔一小拍再说 */
+    setTimeout(function(){ synth.speak(u); }, 80);
   } catch (e) {}
+}
+if (HAS_TTS && window.speechSynthesis.onvoiceschanged !== undefined) {
+  window.speechSynthesis.onvoiceschanged = function(){};
+  window.speechSynthesis.getVoices();
 }
 /* AI 语音：共用一个 Audio 元素。点击时先在手势内播一小段静音解锁 iOS，
    fetch 拿到音频后换 src 再播；播放中再点任意朗读按钮就停掉。 */
@@ -228,7 +240,10 @@ function speak(text, rate, btnEl, opts){
   else if (opts && typeof opts.speed === 'number') rate = opts.speed;
   else if (s && typeof s.ttsSpeed === 'number') rate = s.ttsSpeed;
   var hasCred = s && window.AI.ttsCredential(s, opts);
-  if (!hasCred || (!s.ttsOn && !(opts && opts.force))) { browserSpeak(text, rate); return; }
+  if (!hasCred || (!s.ttsOn && !(opts && opts.force))) {
+    if (!hasCred && s && s.mode === 'byok') toast('没填语音 key，先用浏览器语音');
+    browserSpeak(text, rate); return;
+  }
   if (HAS_TTS) { try { window.speechSynthesis.cancel(); } catch (e) {} }
   if (!aiAudio) aiAudio = new Audio();
   var seq = ++aiSeq;
