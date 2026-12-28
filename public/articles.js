@@ -347,7 +347,10 @@
       if (go) go.addEventListener('click', function () { openImport(); });
       return;
     }
-    var a = store.arts[0];
+    /* 首页展示最后打开的那篇（正在背的），没打开过按导入时间 */
+    var a = store.arts.slice().sort(function (x, y) {
+      return String(y.lastAt || y.cAt || '').localeCompare(String(x.lastAt || x.cAt || ''));
+    })[0];
     var s = artStats(a);
     var pct = s.total ? Math.round(s.ok / s.total * 100) : 0;
     box.innerHTML = '<div class="card art-card" id="homeArtGo" style="margin-top:12px">' +
@@ -364,6 +367,8 @@
   function openArticle(id) {
     cur = store.arts.filter(function (a) { return a.id === id; })[0];
     if (!cur) return;
+    cur.lastAt = new Date().toISOString();
+    save();
     armedDel = false;
     document.getElementById('avTitle').textContent = cur.title;
     document.getElementById('avMore').textContent = '⋯';
