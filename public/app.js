@@ -901,16 +901,6 @@ fillAiSettings();
   try { localStorage.setItem('bcz_bunny_last', String(n)); } catch (e) {}
 })();
 
-/* 窗台盆栽：按天轮换两盆 */
-(function(){
-  if (!window.DECOR) return;
-  var plants = ['succulent','fern','daisy','forgetmenot','ivy','lemon'];
-  var day = Math.floor(Date.now() / 86400000);
-  var a = document.getElementById('sillA'), b = document.getElementById('sillB');
-  if (a) a.src = window.DECOR[plants[day % 6]];
-  if (b) b.src = window.DECOR[plants[(day + 3) % 6]];
-})();
-
 /* ---------- 自定义词条对外 ---------- */
 window.VOCAB = {
   addItems: function(items, sourceTitle){
