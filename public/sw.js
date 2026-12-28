@@ -1,5 +1,5 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v3';
+var CACHE = 'bcz-v4';
 var ASSETS = [
   './', './index.html', './data.js', './app.js', './articles.js',
   './manifest.json', './icon-192.png', './icon-512.png',
@@ -45,16 +45,17 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
+  // stale-while-revalidate：先用缓存立即出图，同时后台拉最新，下次打开即生效
   e.respondWith(
     caches.match(req).then(function (hit) {
-      if (hit) return hit;
-      return fetch(req).then(function (res) {
+      var net = fetch(req).then(function (res) {
         if (res && res.status === 200 && res.type === 'basic') {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); });
         }
         return res;
-      });
+      }).catch(function () { return hit; });
+      return hit || net;
     })
   );
 });
