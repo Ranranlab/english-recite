@@ -1,5 +1,5 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v17';
+var CACHE = 'bcz-v18';
 var ASSETS = [
   './', './index.html', './data.js', './ai.js', './notes.js', './app.js', './articles.js',
   './manifest.json', './icon-192.png', './icon-512.png',
@@ -45,7 +45,22 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  // stale-while-revalidate：先用缓存立即出图，同时后台拉最新，下次打开即生效
+  // 代码文件走 network-first，避免新页面配旧 JS 的版本错位；离线时回落缓存
+  var path = new URL(req.url).pathname;
+  if (/\.(js|html|json)$/.test(path)) {
+    e.respondWith(
+      fetch(req).then(function (res) {
+        if (res && res.status === 200 && res.type === 'basic') {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        }
+        return res;
+      }).catch(function () { return caches.match(req); })
+    );
+    return;
+  }
+
+  // 静态资源 stale-while-revalidate
   e.respondWith(
     caches.match(req).then(function (hit) {
       var net = fetch(req).then(function (res) {
