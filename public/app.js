@@ -223,7 +223,9 @@ function speak(text, rate, btnEl, opts){
     return;
   }
   var s = window.AI ? window.AI.settings() : null;
-  if (opts && typeof opts.speed === 'number') rate = opts.speed;
+  var isWord = !/\s/.test(String(text).trim());
+  if (isWord) rate = 0.92;   // 单个单词保持原速，不吃语速滑杆
+  else if (opts && typeof opts.speed === 'number') rate = opts.speed;
   else if (s && typeof s.ttsSpeed === 'number') rate = s.ttsSpeed;
   var hasCode = s && (s.code || (opts && opts.code));
   if (!hasCode || (!s.ttsOn && !(opts && opts.force))) { browserSpeak(text, rate); return; }
