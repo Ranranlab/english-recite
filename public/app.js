@@ -204,7 +204,7 @@ function renderAll(){
       return '<div class="list-item" data-id="' + it.id + '">' +
         '<div class="list-head">' +
           '<span class="dot ' + ST_CLASS[r.st] + '" style="margin-top:1px"></span>' +
-          '<span class="term" style="flex:1">' + esc(it.term) + ' <span class="ipa" style="font-weight:400;font-size:13px;color:var(--muted)">' + esc(it.ipa) + '</span>' +
+          '<span class="term" style="flex:1">' + esc(it.term) + ' <span class="ipa" style="font-weight:400;font-size:14px;color:var(--muted)">' + esc(it.ipa) + '</span>' +
             '<span class="cn">' + esc(it.cn) + '</span></span>' +
         '</div>' +
         '<div class="list-body">' +
@@ -350,7 +350,7 @@ function answerHtml(it){
 function spellFace(it){
   return '<div class="face card">' +
     '<div class="kind">' + esc(it.type) + ' · 拼写自测</div>' +
-    '<div class="cn" style="font-size:19px;font-weight:650;line-height:1.6">' + esc(it.cn) + '</div>' +
+    '<div class="cn" style="font-size:20px;font-weight:650;line-height:1.6">' + esc(it.cn) + '</div>' +
     '<div class="hint">' + clozeHtml(it) + '</div>' +
     '</div>' +
     '<div class="spell-wrap">' +
@@ -468,7 +468,7 @@ function renderDone(){
       '</div>';
   }
   document.getElementById('sBody').innerHTML = body;
-  document.getElementById('sFoot').innerHTML = '<div style="text-align:center;font-size:11.5px;color:var(--muted)">已连续打卡 ' + S.streak.days + ' 天</div>';
+  document.getElementById('sFoot').innerHTML = '<div style="text-align:center;font-size:13px;color:var(--muted)">已连续打卡 ' + S.streak.days + ' 天</div>';
   document.getElementById('btnDoneBack').addEventListener('click', closeSes);
   document.getElementById('btnDoneAgain').addEventListener('click', function(){
     var mode = ses.mode;

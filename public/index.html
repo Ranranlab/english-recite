@@ -327,6 +327,69 @@ input.art-title-input:focus{outline:none;border-bottom-color:var(--accent)}
   color:#FDFAF3;font-family:var(--sans);font-size:11px;letter-spacing:.08em;
   padding:10px 16px;border-radius:0;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:80%;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- 可读性：把偏小的字号整体抬一档 ---------- */
+.brand{font-size:11.5px;letter-spacing:.26em}
+.top-date{font-size:11px;letter-spacing:.16em}
+.hero-cap{font-size:14px}
+.hero-meta{font-size:13px}
+.link-btn{font-size:13.5px;letter-spacing:.1em}
+.stats .k{font-size:11.5px;letter-spacing:.16em}
+.sec-label{font-size:11.5px;letter-spacing:.16em}
+.sec-label em{letter-spacing:.06em}
+.queue-item .qt{font-size:17.5px}
+.tag{font-size:11px;padding:2px 6px}
+.foot{font-size:12px}
+.search{font-size:17px}
+.chip{font-size:12px;letter-spacing:.12em}
+.list-head .cn{font-size:13.5px}
+.list-body{font-size:14.5px}
+.list-body .k{font-size:11px}
+.g-row .h{font-size:11.5px;letter-spacing:.12em}
+.g-card p.intro{font-size:14.5px}
+.g-row .e{font-size:14.5px}
+.g-err{font-size:15px}
+.legend{font-size:12px}
+.kv span{font-size:12.5px}
+.act-btn{font-size:13.5px}
+.art-sub{font-size:12px}
+.btn-mini{font-size:12.5px;padding:9px 15px}
+.art-meta{font-size:12px}
+.art-progress{font-size:12px}
+.empty{font-size:14px}
+.sheet .sub{font-size:12.5px}
+.drop span{font-size:12px}
+.or{font-size:11px;letter-spacing:.16em}
+textarea.paste{font-size:16px}
+.preview{font-size:14px}
+.preview .k{font-size:11px}
+.btn{font-size:13px;letter-spacing:.12em}
+.prog-line{font-size:12px}
+.av-top button{font-size:12.5px}
+.av-title{font-size:15.5px}
+.av-tabs button{font-size:12.5px;letter-spacing:.14em}
+.para-h{font-size:11.5px;letter-spacing:.16em}
+.sent{font-size:17px}
+.sent .idx{font-size:11px}
+.s-close{font-size:12.5px}
+.s-count{font-size:11.5px}
+.face .kind{font-size:11.5px;letter-spacing:.2em}
+.face .ipa{font-size:14px}
+.hint{font-size:16.5px}
+.answer .en{font-size:14.5px}
+.answer .note{font-size:14px}
+.answer .note::before{font-size:10.5px}
+.answer .meta{font-size:11.5px}
+.grade button b{font-size:18px}
+.grade button small{font-size:10.5px;letter-spacing:.1em}
+.spell-result{font-size:15px}
+.done p{font-size:14.5px}
+.done .nums span{font-size:11px;letter-spacing:.14em}
+.ptag{font-size:11.5px;letter-spacing:.18em}
+#tabbar button{font-size:12px;letter-spacing:.1em;gap:5px;padding:7px 0}
+#tabbar svg{width:19px;height:19px}
+#toast{font-size:12.5px;bottom:104px}
+main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -382,7 +445,7 @@ input.art-title-input:focus{outline:none;border-bottom-color:var(--accent)}
         <input class="search" id="searchInput" type="search" placeholder="search a word…">
         <div class="filter-bar" id="filterBar"></div>
         <div style="display:flex;justify-content:flex-end">
-          <button class="link-btn" onclick="switchTab('grammar')" style="font-size:10.5px">语法专题 →</button>
+          <button class="link-btn" onclick="switchTab('grammar')" style="font-size:12.5px">语法专题 →</button>
         </div>
         <div id="allList"></div>
         <div class="foot" id="allFoot"></div>
