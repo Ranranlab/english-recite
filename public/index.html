@@ -44,6 +44,14 @@ main{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 /* ---------- 首页 ---------- */
 .art-hero{margin-top:8px;line-height:0}
 .art-hero img{display:block;width:88%;height:auto;margin:0 auto}
+.sill{display:flex;gap:18px}
+.sill figure{flex:1;margin:0;text-align:left}
+.sill img{display:block;width:100%;height:auto}
+.sill figcaption{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.sill figcaption b{display:block;font-family:var(--serif);font-style:italic;font-weight:500;font-size:17px;color:var(--ink)}
+.sill figcaption span{font-family:var(--serif);font-style:italic;font-size:12px;color:var(--muted)}
+.done .done-art{width:170px;height:auto;margin-bottom:6px}
+.note-empty img{width:130px;height:auto;display:block;margin:0 auto 8px}
 .hero-cap{font-family:var(--serif);font-style:italic;font-size:12.5px;color:var(--muted);
   text-align:right;padding:10px 26px 0;letter-spacing:.02em}
 .hero-cap b{font-style:normal;font-weight:400;color:var(--ink2)}
@@ -528,6 +536,13 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
       </div>
       <div class="pad" id="homeArt"></div>
       <div class="pad">
+        <div class="sec-label"><span>On the sill</span><em>窗台上的小盆栽</em></div>
+        <div class="sill">
+          <figure><img id="sillA" alt=""><figcaption><b>Letters</b><span>where the light writes back</span></figcaption></figure>
+          <figure><img id="sillB" alt=""><figcaption><b>Mémoire</b><span>what the light leaves behind</span></figcaption></figure>
+        </div>
+      </div>
+      <div class="pad">
         <div class="sec-label"><span>Today's queue</span><em id="queueHint"></em></div>
         <div id="queueList"></div>
         <div class="foot" id="todayFoot"></div>
@@ -779,6 +794,7 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
 <script src="./ai.js"></script>
 <script src="./notes.js"></script>
 <script src="./bunny-art.js"></script>
+<script src="./decor-art.js"></script>
 <script src="./app.js"></script>
 <script src="./articles.js"></script>
 </body>

@@ -605,7 +605,7 @@ function renderDone(){
   if (ses.mode === 'spell') {
     body = '<div class="done">' +
       '<div class="badge-ok">' + CHECK_SVG + '</div>' +
-      '<h2>本轮拼写完成</h2>' +
+      ((window.DECOR&&window.DECOR.teacup)?'<img class="done-art" src="'+window.DECOR.teacup+'" alt="">':'') + '<h2>本轮拼写完成</h2>' +
       '<p>' + (ses.extra ? '今天没有到期词条，这是加练的一轮' : '共练了 ' + total + ' 条') + '</p>' +
       '<div class="nums">' +
         '<div><b style="color:var(--primary)">' + ses.right + '</b><span>正确</span></div>' +
@@ -618,7 +618,7 @@ function renderDone(){
   } else {
     body = '<div class="done">' +
       '<div class="badge-ok">' + CHECK_SVG + '</div>' +
-      '<h2>本轮完成</h2>' +
+      ((window.DECOR&&window.DECOR.candle)?'<img class="done-art" src="'+window.DECOR.candle+'" alt="">':'') + '<h2>本轮完成</h2>' +
       '<p>' + (ses.extra ? '今天没有到期词条，这是加练的一轮' : '共背了 ' + total + ' 条，已排好下次复习') + '</p>' +
       '<div class="nums">' +
         '<div><b style="color:var(--red)">' + st['生'] + '</b><span>生 · 明天</span></div>' +
@@ -899,6 +899,16 @@ fillAiSettings();
   if (n === last) n = n % 5 + 1;
   if (window.BUNNY_ART && window.BUNNY_ART[n - 1]) img.src = window.BUNNY_ART[n - 1];
   try { localStorage.setItem('bcz_bunny_last', String(n)); } catch (e) {}
+})();
+
+/* 窗台盆栽：按天轮换两盆 */
+(function(){
+  if (!window.DECOR) return;
+  var plants = ['succulent','fern','daisy','forgetmenot','ivy','lemon'];
+  var day = Math.floor(Date.now() / 86400000);
+  var a = document.getElementById('sillA'), b = document.getElementById('sillB');
+  if (a) a.src = window.DECOR[plants[day % 6]];
+  if (b) b.src = window.DECOR[plants[(day + 3) % 6]];
 })();
 
 /* ---------- 自定义词条对外 ---------- */

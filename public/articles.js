@@ -298,7 +298,7 @@
   function renderList() {
     var box = document.getElementById('artList');
     if (!store.arts.length) {
-      box.innerHTML = '<div class="empty"><img src="./art/pot.jpg" alt="">' +
+      box.innerHTML = '<div class="empty"><img src="' + ((window.DECOR && window.DECOR.letters) || './art/pot.jpg') + '" alt="">' +
         '<b>还没有导入文章</b>' +
         '点右上角「＋ 导入」，把 PDF 拖进来或直接粘贴正文，' +
         '我会抠掉页眉页脚、把断行接回去，再按句拆好。</div>';
