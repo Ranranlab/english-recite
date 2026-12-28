@@ -304,8 +304,9 @@ async function handleTts(request, env) {
   var upstream;
   try {
     upstream = await fetchTtsUpstream(env, text, body);
-    if (upstream.status === 429) {
-      await new Promise(function (r) { setTimeout(r, 2500); });
+    var waits = [6000, 15000, 25000];
+    for (var wi = 0; upstream.status === 429 && wi < waits.length; wi++) {
+      await new Promise(function (r) { setTimeout(r, waits[wi]); });
       upstream = await fetchTtsUpstream(env, text, body);
     }
   } catch (e) {

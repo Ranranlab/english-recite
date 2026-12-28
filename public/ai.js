@@ -214,6 +214,7 @@
   var prefetchQueue = [];
   var prefetchRunning = false;
   function prefetch(texts, speed) {
+    return;   // 硅基流动 L0 语音 RPM 太低，预合成会吃光额度，已停用
     var s = settings();
     if (!s.code || !s.ttsOn || !texts || !texts.length) return;
     prefetchQueue = texts.slice(0, 3).map(function (t) { return { text: t, speed: speed }; });
