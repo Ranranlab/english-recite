@@ -609,6 +609,7 @@
   function closeImport() {
     document.getElementById('importSheet').classList.remove('open');
     document.body.style.overflow = '';
+    setImportMode(false);
   }
 
   var fileInput = document.createElement('input');
@@ -641,6 +642,8 @@
     });
   }
 
+  var revParas = null, revSrc = '', revClearArmed = false;
+
   function buildPreview(paras, srcLabel) {
     var title = guessTitle(paras, srcLabel);
     // 第一行若明显是标题（短、无句末标点），从正文里摘掉，避免标题占一整句
@@ -649,20 +652,64 @@
       var looksTitle = first.length < 90 && first.split(/\s+/).length < 14 && !/[.!?]$/.test(first);
       if (looksTitle && first.replace(/[.:]$/, '') === title) paras = paras.slice(1);
     }
-    var art = buildArticle(title, srcLabel, paras);
+    revSrc = srcLabel;
+    revParas = paras.slice();
+    if (!revParas.length) revParas = [''];
+    var art = buildArticle(title, srcLabel, revParas);
     if (!art) { onProgress('没找到可背的句子，可能这页是图片或排版异常'); return; }
     pending = art;
     onProgress('');
     document.getElementById('prevBox').style.display = 'block';
-    document.getElementById('artTitleInput').value = art.title;
-    var total = artStats(art).total;
-    document.getElementById('prevBody').innerHTML =
-      '<div style="margin-bottom:6px"><span class="k">识别结果</span>' + art.paras.length + ' 段 · ' + total + ' 句</div>' +
-      '<div style="margin-bottom:6px"><span class="k">开头</span></div>' +
-      '<div>' + esc(art.paras.slice(0, 2).map(function (s) { return s.join(' '); }).join(' ')).slice(0, 320) + '…</div>';
+    document.getElementById('artTitleInput').value = title;
+    renderRev();
+    setImportMode(true);
     document.getElementById('impConfirm').textContent = '导入这篇';
-    var s = document.getElementById('impConfirm');
-    s.disabled = false;
+  }
+
+  /* 识别完成后收起上传区，让校对稿占据整个面板 */
+  function setImportMode(on) {
+    var h3 = document.querySelector('#importSheet h3');
+    var sub = document.querySelector('#importSheet .sub');
+    var or = document.querySelector('#importSheet .or');
+    var dz = document.getElementById('dropZone');
+    var pb = document.getElementById('pasteBox');
+    if (h3) h3.textContent = on ? '校对识别结果' : '导入文章';
+    [sub, or, dz, pb].forEach(function (el) {
+      if (el) el.style.display = on ? 'none' : '';
+    });
+  }
+
+  /* 校对：段落可直接改、可删、可并入上一段 */
+  function renderRev() {
+    var body = document.getElementById('revBody');
+    if (!revParas || !revParas.length) revParas = [''];
+    var html = revParas.map(function (t, i) {
+      return '<div class="rev-item">' +
+        '<div class="rev-h"><span class="rev-no">§' + (i + 1) + '</span>' +
+        (i > 0 ? '<button class="rev-act" data-act="up" data-i="' + i + '">并入上段</button>' : '') +
+        '<button class="rev-act del" data-act="del" data-i="' + i + '">删除</button></div>' +
+        '<textarea class="rev-ta" data-i="' + i + '" spellcheck="false">' + esc(t) + '</textarea>' +
+        '</div>';
+    }).join('') +
+      '<div class="rev-foot"><button class="rev-act" data-act="add">＋ 追加一段</button>' +
+      '<button class="rev-act del" id="revClear">清空全部</button></div>';
+    body.innerHTML = html;
+    body.querySelectorAll('.rev-ta').forEach(autoGrow);
+    revStats();
+  }
+
+  function autoGrow(ta) {
+    ta.style.height = 'auto';
+    ta.style.height = Math.max(24, ta.scrollHeight) + 'px';
+  }
+
+  function revStats() {
+    var n = 0;
+    revParas.forEach(function (t) { n += splitSentences(t).length; });
+    var el = document.getElementById('revStat');
+    if (el) el.textContent = revParas.length + ' 段 · ' + n + ' 句';
+    var btn = document.getElementById('impConfirm');
+    if (btn && pending) btn.disabled = !n;
   }
 
   function guessTitle(paras, srcLabel) {
@@ -673,10 +720,50 @@
 
   /* ---------------- 事件绑定 ---------------- */
   function bind() {
+    var rb = document.getElementById('revBody');
+    rb.addEventListener('input', function (e) {
+      var ta = e.target;
+      if (!ta || ta.tagName !== 'TEXTAREA' || ta.className.indexOf('rev-ta') < 0) return;
+      revParas[+ta.dataset.i] = ta.value;
+      autoGrow(ta);
+      revStats();
+    });
+    rb.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.rev-act') : null;
+      if (!b) return;
+      var act = b.dataset.act;
+      var i = b.dataset.i !== undefined ? +b.dataset.i : -1;
+      if (act === 'del') {
+        if (b.dataset.armed !== '1') {
+          b.dataset.armed = '1'; b.textContent = '确定？';
+          setTimeout(function () { b.dataset.armed = '0'; if (b.parentNode) b.textContent = '删除'; }, 2600);
+          return;
+        }
+        revParas.splice(i, 1); renderRev();
+      }
+      else if (act === 'up') {
+        revParas[i - 1] = (revParas[i - 1] + ' ' + revParas[i]).replace(/\s+/g, ' ').trim();
+        revParas.splice(i, 1); renderRev();
+      } else if (act === 'add') {
+        revParas.push(''); renderRev();
+        var tas = rb.querySelectorAll('.rev-ta');
+        if (tas.length) tas[tas.length - 1].focus();
+      } else if (act === 'clear') {
+        if (!revClearArmed) {
+          revClearArmed = true;
+          b.textContent = '确定清空？';
+          setTimeout(function () { revClearArmed = false; if (b.parentNode) b.textContent = '清空全部'; }, 3000);
+          return;
+        }
+        revClearArmed = false;
+        revParas = [''];
+        renderRev();
+      }
+    });
     document.getElementById('btnImportArt').addEventListener('click', openImport);
     document.getElementById('impCancel').addEventListener('click', function () {
-      if (pending) { pending = null; document.getElementById('prevBox').style.display = 'none';
-        document.getElementById('impConfirm').textContent = '读取'; return; }
+      if (pending) { pending = null; revParas = null; document.getElementById('prevBox').style.display = 'none';
+        setImportMode(false); document.getElementById('impConfirm').textContent = '读取'; return; }
       closeImport();
     });
     var dz = document.getElementById('dropZone');
@@ -707,11 +794,15 @@
         }, 30);
         return;
       }
-      pending.title = (document.getElementById('artTitleInput').value || pending.title).trim() || '未命名文章';
-      store.arts.unshift(pending);
+      var title = (document.getElementById('artTitleInput').value || '').trim();
+      var clean = revParas.map(function (t) { return t.trim(); })
+        .filter(function (t) { return t.length > 2; });
+      var art = buildArticle(title || pending.title || '未命名文章', revSrc, clean);
+      if (!art) { onProgress('改完以后没有可背的句子了'); return; }
+      store.arts.unshift(art);
       saveStore();
-      var id = pending.id;
-      pending = null;
+      var id = art.id;
+      pending = null; revParas = null;
       closeImport();
       toast('已导入，正在打开');
       openArticle(id);
