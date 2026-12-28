@@ -105,6 +105,25 @@ function buildPrompt(task, body) {
         '\n\n返回 JSON：{"paras":["清洗后的段落", "..."]}。'
     };
   }
+  if (task === 'ask') {
+    var selection = str(body.selection, 500).trim();
+    if (!selection) throw badRequest('先选中要问的词或句式');
+    var sent = str(body.sentence, 1500).trim();
+    var artTitle = str(body.title, 200).trim();
+    return {
+      maxTokens: 900,
+      system: '你是一位耐心的英语老师，帮中国学生背诵英文演讲稿。学生划选了句中一部分，你结合整句上下文讲解。讲解简洁准确，用中文。' + onlyJson,
+      user: (artTitle ? '文章标题：' + artTitle + '\n' : '') +
+        '整句：' + (sent || selection) + '\n学生选中的部分：「' + selection + '」\n\n' +
+        '先判断选中部分的类型：是词、词组或习语（大致不超过 6 个词）→ kind 填「词组」；' +
+        '是较长的片段、句式或语法结构 → kind 填「句式」。\n' +
+        '返回 JSON：{"kind":"词组|句式","title":"词组时填原形或原文；句式时填句式名称，如 not only...but also 倒装",' +
+        '"ipa":"词组时填音标，没把握填 —；句式时填 —",' +
+        '"cn":"词组时填中文释义；句式时一句话说清这个结构表达什么",' +
+        '"detail":"词组时讲用法、搭配、易错点，2-4 句；句式时拆结构讲语法，3-5 句",' +
+        '"example":"例句，优先用上面的整句原句"}。'
+    };
+  }
   throw badRequest('不认识的 AI 任务');
 }
 
@@ -151,6 +170,20 @@ function normalize(task, data) {
       .filter(function (p) { return p.length > 0; });
     if (!paras.length) throw new Error('bad shape');
     return { paras: paras };
+  }
+  if (task === 'ask') {
+    var kind = data.kind === '句式' ? '句式' : '词组';
+    var title = str(data.title, 300).trim();
+    var cn = str(data.cn, 500).trim();
+    if (!title || !cn) throw new Error('bad shape');
+    return {
+      kind: kind,
+      title: title,
+      ipa: kind === '句式' ? '—' : (str(data.ipa, 200).trim() || '—'),
+      cn: cn,
+      detail: str(data.detail, 2000).trim(),
+      example: str(data.example, 1500).trim()
+    };
   }
   throw new Error('bad shape');
 }

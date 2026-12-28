@@ -127,6 +127,9 @@
     cached: cached,
     explain: explain,
     vocab: function (title, text) { return call('vocab', { title: title, text: text }); },
+    ask: function (selection, sentence, title) {
+      return call('ask', { selection: selection, sentence: sentence, title: title || '' });
+    },
     clean: function (paras) { return call('clean', { paras: paras }); },
     tts: tts
   };

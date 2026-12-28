@@ -625,6 +625,7 @@ document.getElementById('btnIpa').addEventListener('click', function(){
 document.getElementById('btnExport').addEventListener('click', function(){
   var payload = { app: '30天英语背诵', exported: new Date().toISOString(), data: S,
     custom: customItems,
+    notes: (window.NOTES ? window.NOTES.dump() : []),
     arts: (window.ART ? window.ART.dump() : []) };
   var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
@@ -660,6 +661,7 @@ fileInput.addEventListener('change', function(){
       if (!S.streak) S.streak = { last: null, days: 0 };
       save();
       renderAllTabs();
+      if (Array.isArray(o.notes) && window.NOTES) window.NOTES.merge(o.notes);
       if (o.arts && window.ART && o.arts.length) window.ART.load(o.arts);
       toast('进度已导入');
     } catch (e) { toast('文件格式不对，导入失败'); }

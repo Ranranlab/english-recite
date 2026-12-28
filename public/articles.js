@@ -378,8 +378,9 @@
     renderList();
     renderHomeEntry();
   }
-  function renderAv() {
+  function renderAv(keepScroll) {
     if (!cur) return;
+    var prevScroll = keepScroll ? document.getElementById('avBody').scrollTop : 0;
     document.querySelectorAll('.av-tabs button').forEach(function (b) {
       b.classList.toggle('on', b.getAttribute('data-avmode') === avMode);
     });
@@ -394,7 +395,7 @@
         var txt = sents.join(' ');
         return '<div class="para">' +
           '<div class="para-h">第 ' + (p + 1) + ' 段 ' + speakBtn(txt) + '</div>' +
-          '<p>' + esc(txt) + '</p>' +
+          '<p>' + (window.NOTES ? window.NOTES.highlightHtml(txt, cur.title) : esc(txt)) + '</p>' +
           '</div>';
       }).join('');
     } else {
@@ -405,7 +406,8 @@
             var r = cur.prog[p + '-' + sIdx];
             var cls = r ? (r.st === '熟' ? ' st-ok' : (r.st === '半熟' ? ' st-half' : ' st-new')) : '';
             return '<span class="sent' + cls + '" data-p="' + p + '" data-s="' + sIdx + '">' +
-              '<span class="idx">' + (p + 1) + '.' + (sIdx + 1) + '</span>' + esc(t) + speakBtn(t) + '</span>';
+              '<span class="idx">' + (p + 1) + '.' + (sIdx + 1) + '</span>' +
+              (window.NOTES ? window.NOTES.highlightHtml(t, cur.title) : esc(t)) + speakBtn(t) + '</span>';
           }).join('') +
           '</div>';
       }).join('');
@@ -423,7 +425,7 @@
         speak(b.getAttribute('data-say'), 0.9);
       });
     });
-    body.scrollTop = 0;
+    body.scrollTop = prevScroll;
     var due = dueCount(cur);
     document.getElementById('avStart').textContent = due > 0
       ? '开始逐句背诵（' + Math.min(due, BATCH) + '/' + due + '）'
@@ -1032,6 +1034,7 @@
 
   /* ---------------- 对外 ---------------- */
   window.ART = {
+    refresh: function () { if (cur) renderAv(true); },
     renderList: renderList,
     renderHomeEntry: renderHomeEntry,
     dump: function () { return store.arts; },

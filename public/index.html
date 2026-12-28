@@ -454,6 +454,39 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .sent .speak,.list-item .speak{padding:2px 0 2px 10px}
 .sent .speak svg,.list-item .speak svg{width:14px;height:14px}
 .list-head{align-items:flex-start}
+/* ---------- 划词问 AI / 我的笔记 ---------- */
+mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px;cursor:pointer}
+#askFab{position:fixed;z-index:95;display:none;border:1px solid var(--accent);background:var(--accent);
+  color:#FDFAF3;font-family:var(--sans);font-size:13px;letter-spacing:.14em;padding:9px 18px;
+  border-radius:999px;cursor:pointer;box-shadow:0 4px 16px rgba(61,54,45,.25)}
+#askFab.show{display:block}
+#askSheet{position:fixed;inset:0;z-index:96;background:rgba(61,54,45,.16);backdrop-filter:blur(2px);
+  display:none;align-items:flex-end;justify-content:center}
+#askSheet.open{display:flex}
+.ask-sel{font-family:var(--serif);font-size:20px;line-height:1.7;color:var(--ink)}
+.ask-sent{font-family:var(--serif);font-size:13.5px;line-height:1.85;color:var(--muted);margin-top:8px}
+.ask-loading{font-family:var(--sans);font-size:13px;letter-spacing:.08em;color:var(--muted);
+  padding:26px 0 10px;text-align:center}
+.ask-kind{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:20px;
+  border-top:1px solid var(--line2);padding-top:16px}
+.ask-title{font-family:var(--serif);font-size:19px;font-weight:500;color:var(--ink)}
+.ask-cn{font-family:var(--serif);font-size:17px;line-height:1.85;color:var(--ink);margin-top:8px}
+.ask-detail{font-size:14.5px;line-height:1.95;color:var(--ink2);margin-top:10px}
+.ask-ex{font-family:var(--serif);font-style:italic;font-size:14.5px;line-height:1.9;color:var(--ink2);
+  margin-top:14px;border-top:1px solid var(--line2);padding-top:12px}
+.ask-src{font-family:var(--sans);font-size:11.5px;letter-spacing:.08em;color:var(--faint);margin-top:12px}
+.note-empty{font-size:13.5px;line-height:1.9;color:var(--muted);padding:6px 0 14px}
+.note-item{border-bottom:1px solid var(--line2);padding:14px 0;cursor:pointer}
+.note-item:last-child{border-bottom:0}
+.note-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.note-title{font-family:var(--serif);font-size:17.5px;color:var(--ink)}
+.note-cn{font-size:13.5px;line-height:1.8;color:var(--muted);margin-top:3px}
+.note-src{color:var(--faint)}
+.note-body{display:none;margin-top:10px;font-size:14.5px;line-height:1.9;color:var(--ink2)}
+.note-item.open .note-body{display:block}
+.note-body p{margin:0 0 8px}
+.note-body .note-ex{font-style:italic}
+.note-body .note-sent{color:var(--muted);font-size:13.5px}
 </style>
 </head>
 <body>
@@ -513,6 +546,8 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
         </div>
         <div id="allList"></div>
         <div class="foot" id="allFoot"></div>
+        <div class="sec-label"><span>My notes</span><em>划词笔记</em></div>
+        <div id="notesBox"></div>
       </div>
     </section>
 
@@ -674,6 +709,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 <script src="./data.js"></script>
 <script src="./vendor/pdf.min.js"></script>
 <script src="./ai.js"></script>
+<script src="./notes.js"></script>
 <script src="./app.js"></script>
 <script src="./articles.js"></script>
 </body>

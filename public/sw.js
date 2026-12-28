@@ -1,7 +1,7 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v10';
+var CACHE = 'bcz-v11';
 var ASSETS = [
-  './', './index.html', './data.js', './ai.js', './app.js', './articles.js',
+  './', './index.html', './data.js', './ai.js', './notes.js', './app.js', './articles.js',
   './manifest.json', './icon-192.png', './icon-512.png',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js',
   './fonts/eb-garamond-latin-400-normal.woff2',
