@@ -1,0 +1,291 @@
+/* ============================================================
+   AI 后端：静态资源走 ASSETS，/api/ai 转发硅基流动
+   密钥只放在 Cloudflare 环境变量里：
+     SILICONFLOW_API_KEY  硅基流动 API 密钥
+     ACCESS_CODE          访问码，前端请求头 x-access-code 必须一致
+   ============================================================ */
+
+var MODELS = [
+  'deepseek-ai/DeepSeek-V4-Flash',
+  'deepseek-ai/DeepSeek-V3.2',
+  'Qwen/Qwen3-32B'
+];
+var DEFAULT_MODEL = MODELS[0];
+var UPSTREAM = 'https://api.siliconflow.cn/v1/chat/completions';
+var VOCAB_TYPES = ['单词', '词组', '习语', '搭配'];
+var TTS_MODEL = 'FunAudioLLM/CosyVoice2-0.5B';
+var TTS_VOICES = ['alex', 'anna', 'bella', 'benjamin', 'charles', 'claire', 'david', 'diana'];
+var TTS_UPSTREAM = 'https://api.siliconflow.cn/v1/audio/speech';
+
+function pickVoice(voice) {
+  return TTS_VOICES.indexOf(voice) >= 0 ? voice : 'claire';
+}
+
+function clampSpeed(speed) {
+  var n = Number(speed);
+  if (!isFinite(n)) return 1;
+  return Math.min(1.3, Math.max(0.7, n));
+}
+
+function pickModel(model) {
+  return MODELS.indexOf(model) >= 0 ? model : DEFAULT_MODEL;
+}
+
+/* 模型偶尔会带 ```json 围栏或前后废话，截取首尾大括号再解析 */
+function extractJson(text) {
+  var t = String(text || '').trim();
+  t = t.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  var start = t.indexOf('{');
+  var end = t.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('no json object');
+  return JSON.parse(t.slice(start, end + 1));
+}
+
+function jsonResponse(obj, status) {
+  return new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: { 'content-type': 'application/json; charset=utf-8' }
+  });
+}
+
+function badRequest(message) {
+  var e = new Error(message);
+  e.status = 400;
+  return e;
+}
+
+function str(v, max) {
+  return typeof v === 'string' ? v.slice(0, max) : '';
+}
+
+/* 按 task 组 prompt，返回 { system, user, maxTokens } */
+function buildPrompt(task, body) {
+  var onlyJson = '只返回一个 JSON 对象，不要 markdown 围栏，不要任何解释文字。';
+  if (task === 'explain') {
+    var sentence = str(body.sentence, 1000).trim();
+    if (!sentence) throw badRequest('缺少要讲解的句子');
+    var context = str(body.context, 2000).trim();
+    return {
+      maxTokens: 800,
+      system: '你是一位耐心的英语老师，帮中国学生背诵英文演讲稿。讲解简洁准确，用中文。' + onlyJson,
+      user: '讲解这句英文：\n' + sentence +
+        (context ? '\n\n上下文：\n' + context : '') +
+        '\n\n返回 JSON：{"translation":"整句中文翻译","points":[{"term":"难词或词组","note":"中文释义和用法要点"}],"grammar":"句式结构说明，一两句"}。points 最多 4 个，只挑真正值得记的；没有难词就给空数组。'
+    };
+  }
+  if (task === 'vocab') {
+    var title = str(body.title, 200).trim();
+    var text = str(body.text, 12000).trim();
+    if (!text) throw badRequest('缺少文章内容');
+    return {
+      maxTokens: 2500,
+      system: '你是一位英语词汇老师，从文章里挑值得背诵的表达。释义准确简洁，用中文。' + onlyJson,
+      user: '从下面这篇文章里挑 8-15 个最值得背的单词、词组、习语或搭配（跳过太基础的词），做成词条卡。\n' +
+        (title ? '文章标题：' + title + '\n' : '') +
+        '\n文章：\n' + text +
+        '\n\n返回 JSON：{"items":[{"term":"表达原文","type":"单词|词组|习语|搭配","ipa":"音标，没有把握就填 —","cn":"中文释义","en":"英文释义","ex":"例句，必须原样取自原文中的句子","cloze":"把 ex 里的 term 挖空为 ____ 后的句子","note":"记忆要点或易错点，一句"}]}。ex 不许改写原文；cloze 只挖 term 本身。'
+    };
+  }
+  if (task === 'clean') {
+    var paras = body.paras;
+    if (!Array.isArray(paras) || !paras.length) throw badRequest('缺少段落内容');
+    if (paras.length > 200) throw badRequest('段落太多，先拆分一下');
+    var total = paras.reduce(function (n, p) {
+      return n + (typeof p === 'string' ? p.length : 0);
+    }, 0);
+    if (total > 40000) throw badRequest('文章太长，AI 清洗一次处理不了，先拆分一下');
+    var cleanParas = paras.map(function (p) { return str(p, 40000); });
+    if (!cleanParas.join('').trim()) throw badRequest('段落内容是空的');
+    return {
+      maxTokens: 4000,
+      system: '你负责清洗英文文章的排版残留。只清洗，不创作。' + onlyJson,
+      user: '清洗下面这些段落，只做这几件事：删掉脚注数字标记（如句中孤立的 1、2、3）、页眉页脚残留、页码；修复断行、连字符断词和明显 OCR/排版错误；标点空格规范化。' +
+        '不改写句子，不翻译，不增删内容意思，不改变语序。段落可以合并或拆分，但保持先后顺序。\n\n段落（JSON 数组）：\n' +
+        JSON.stringify(cleanParas) +
+        '\n\n返回 JSON：{"paras":["清洗后的段落", "..."]}。'
+    };
+  }
+  throw badRequest('不认识的 AI 任务');
+}
+
+/* 校验并规整模型返回，形状不对就抛错走 502 */
+function normalize(task, data) {
+  if (!data || typeof data !== 'object') throw new Error('bad shape');
+  if (task === 'explain') {
+    var translation = str(data.translation, 2000).trim();
+    if (!translation) throw new Error('bad shape');
+    var points = Array.isArray(data.points) ? data.points.slice(0, 4).map(function (p) {
+      return { term: str(p && p.term, 200), note: str(p && p.note, 500) };
+    }).filter(function (p) { return p.term; }) : [];
+    return { translation: translation, points: points, grammar: str(data.grammar, 1000) };
+  }
+  if (task === 'vocab') {
+    if (!Array.isArray(data.items)) throw new Error('bad shape');
+    var items = data.items.slice(0, 15).map(function (it) {
+      it = it || {};
+      var term = str(it.term, 200).trim();
+      var ex = str(it.ex, 1000).trim();
+      var cloze = str(it.cloze, 1000).trim();
+      if (!cloze || cloze.indexOf('____') < 0) {
+        cloze = ex && term
+          ? ex.replace(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '____')
+          : ex;
+      }
+      return {
+        term: term,
+        type: VOCAB_TYPES.indexOf(it.type) >= 0 ? it.type : '单词',
+        ipa: str(it.ipa, 200).trim() || '—',
+        cn: str(it.cn, 500),
+        en: str(it.en, 500),
+        ex: ex,
+        cloze: cloze,
+        note: str(it.note, 500)
+      };
+    }).filter(function (it) { return it.term && it.cn; });
+    if (!items.length) throw new Error('bad shape');
+    return { items: items };
+  }
+  if (task === 'clean') {
+    if (!Array.isArray(data.paras)) throw new Error('bad shape');
+    var paras = data.paras.map(function (p) { return str(p, 40000).trim(); })
+      .filter(function (p) { return p.length > 0; });
+    if (!paras.length) throw new Error('bad shape');
+    return { paras: paras };
+  }
+  throw new Error('bad shape');
+}
+
+async function handleAi(request, env) {
+  if (!env.SILICONFLOW_API_KEY || !env.ACCESS_CODE) {
+    return jsonResponse({ error: 'AI 未配置' }, 503);
+  }
+  if (request.headers.get('x-access-code') !== env.ACCESS_CODE) {
+    return jsonResponse({ error: '访问码不对，去「我的」里检查' }, 401);
+  }
+  var body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: '请求格式不对' }, 400);
+  }
+  var prompt;
+  try {
+    prompt = buildPrompt(body && body.task, body || {});
+  } catch (e) {
+    return jsonResponse({ error: e.message }, e.status || 400);
+  }
+
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, 60000);
+  var upstream;
+  try {
+    upstream = await fetch(UPSTREAM, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: {
+        'content-type': 'application/json',
+        'authorization': 'Bearer ' + env.SILICONFLOW_API_KEY
+      },
+      body: JSON.stringify({
+        model: pickModel(body.model),
+        temperature: 0.3,
+        max_tokens: prompt.maxTokens,
+        messages: [
+          { role: 'system', content: prompt.system },
+          { role: 'user', content: prompt.user }
+        ]
+      })
+    });
+  } catch (e) {
+    return jsonResponse({ error: 'AI 服务连接超时，稍后再试' }, 502);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!upstream.ok) {
+    return jsonResponse({ error: 'AI 服务暂时不可用（上游 ' + upstream.status + '）' }, 502);
+  }
+  var data;
+  try {
+    data = await upstream.json();
+  } catch (e) {
+    return jsonResponse({ error: 'AI 返回格式异常，稍后再试' }, 502);
+  }
+  var content = data && data.choices && data.choices[0] &&
+    data.choices[0].message && data.choices[0].message.content;
+  try {
+    return jsonResponse(normalize(body.task, extractJson(content)));
+  } catch (e) {
+    return jsonResponse({ error: 'AI 返回内容解析失败，再试一次' }, 502);
+  }
+}
+
+async function handleTts(request, env) {
+  if (!env.SILICONFLOW_API_KEY || !env.ACCESS_CODE) {
+    return jsonResponse({ error: 'AI 未配置' }, 503);
+  }
+  if (request.headers.get('x-access-code') !== env.ACCESS_CODE) {
+    return jsonResponse({ error: '访问码不对，去「我的」里检查' }, 401);
+  }
+  var body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: '请求格式不对' }, 400);
+  }
+  var text = str(body && body.text, 600).trim();
+  if (!text) return jsonResponse({ error: '缺少要朗读的文本' }, 400);
+
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, 60000);
+  var upstream;
+  try {
+    upstream = await fetch(TTS_UPSTREAM, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: {
+        'content-type': 'application/json',
+        'authorization': 'Bearer ' + env.SILICONFLOW_API_KEY
+      },
+      body: JSON.stringify({
+        model: TTS_MODEL,
+        input: text,
+        voice: TTS_MODEL + ':' + pickVoice(body.voice),
+        response_format: 'mp3',
+        speed: clampSpeed(body.speed)
+      })
+    });
+  } catch (e) {
+    return jsonResponse({ error: '语音服务连接超时，稍后再试' }, 502);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!upstream.ok || !upstream.body) {
+    return jsonResponse({ error: '语音服务暂时不可用（上游 ' + upstream.status + '）' }, 502);
+  }
+  return new Response(upstream.body, {
+    status: 200,
+    headers: {
+      'content-type': 'audio/mpeg',
+      'cache-control': 'private, max-age=86400'
+    }
+  });
+}
+
+export { MODELS, DEFAULT_MODEL, pickModel, extractJson, buildPrompt, normalize,
+         TTS_VOICES, pickVoice, clampSpeed };
+
+export default {
+  async fetch(request, env) {
+    var url = new URL(request.url);
+    if (url.pathname === '/api/ai' || url.pathname === '/api/tts') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: '只支持 POST' }, 405);
+      }
+      return url.pathname === '/api/ai' ? handleAi(request, env) : handleTts(request, env);
+    }
+    if (url.pathname.indexOf('/api/') === 0) {
+      return jsonResponse({ error: '接口不存在' }, 404);
+    }
+    return env.ASSETS.fetch(request);
+  }
+};

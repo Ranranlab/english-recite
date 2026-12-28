@@ -1,9 +1,75 @@
 /* ============ 数据与状态 ============ */
 var DATA = window.BCZ_DATA;
-var ITEMS = DATA.items;
 var GRAM = DATA.grammar;
+
+/* ---------- AI 提取的自定义词条 ---------- */
+var CUSTOM_KEY = 'bcz_custom_items_v1';
+var VOCAB_TYPES = ['单词', '词组', '习语', '搭配'];
+function sanitizeItem(it, sourceTitle){
+  it = it || {};
+  var term = String(it.term || '').trim();
+  if (!term) return null;
+  return {
+    id: typeof it.id === 'string' && it.id ? it.id : null,
+    term: term,
+    type: VOCAB_TYPES.indexOf(it.type) >= 0 ? it.type : '单词',
+    ipa: String(it.ipa || '').trim() || '—',
+    cn: String(it.cn || ''),
+    en: String(it.en || ''),
+    ex: String(it.ex || ''),
+    cloze: String(it.cloze || it.ex || ''),
+    tc: String(it.tc || sourceTitle || 'AI 提取'),
+    tags: Array.isArray(it.tags) && it.tags.length ? it.tags.map(String) : ['AI 提取'],
+    accept: Array.isArray(it.accept) && it.accept.length ? it.accept.map(String) : [term],
+    note: String(it.note || '')
+  };
+}
+function loadCustom(){
+  try {
+    var o = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '[]');
+    if (!Array.isArray(o)) return [];
+    return o.map(function(it){ return sanitizeItem(it); }).filter(Boolean);
+  } catch (e) { return []; }
+}
+var customItems = loadCustom();
+var ITEMS = DATA.items.concat(customItems);
 var MAP = {};
 ITEMS.forEach(function(it, i){ it.idx = i; MAP[it.id] = it; });
+function saveCustom(){
+  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(customItems)); } catch (e) {}
+}
+function slugOf(term){
+  var slug = term.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return slug || 'item';
+}
+/* 把词条并入 ITEMS/MAP；preserveId 时保留原 id（导入进度用），返回实际新增数 */
+function mergeCustomItems(list, sourceTitle, preserveId){
+  var seen = {};
+  ITEMS.forEach(function(it){ seen[it.term.toLowerCase()] = true; });
+  var added = 0;
+  (list || []).forEach(function(raw){
+    var it = sanitizeItem(raw, sourceTitle);
+    if (!it) return;
+    var key = it.term.toLowerCase();
+    if (seen[key]) return;
+    if (!preserveId || !it.id || MAP[it.id]) {
+      do {
+        it.id = 'ai-' + slugOf(it.term) + '-' + Math.random().toString(36).slice(2, 6);
+      } while (MAP[it.id]);
+    }
+    seen[key] = true;
+    it.idx = ITEMS.length;
+    ITEMS.push(it);
+    customItems.push(it);
+    MAP[it.id] = it;
+    if (typeof S !== 'undefined' && S && S.items && !S.items[it.id]) {
+      S.items[it.id] = { st: '生', due: today(), reps: 0, last: null };
+    }
+    added++;
+  });
+  if (added) saveCustom();
+  return added;
+}
 
 var KEY = 'bcz_progress_v1';
 var INTERVAL = { '生': 1, '半熟': 3, '熟': 7 };
@@ -119,7 +185,7 @@ function toast(msg){
   el._t = setTimeout(function(){ el.classList.remove('show'); }, 1900);
 }
 var HAS_TTS = !!window.speechSynthesis;
-function speak(text, rate){
+function browserSpeak(text, rate){
   if (!HAS_TTS) return;
   try {
     var u = new SpeechSynthesisUtterance(text);
@@ -128,6 +194,39 @@ function speak(text, rate){
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
   } catch (e) {}
+}
+/* AI 语音：共用一个 Audio 元素。点击时先在手势内播一小段静音解锁 iOS，
+   fetch 拿到音频后换 src 再播；播放中再点任意朗读按钮就停掉。 */
+var aiAudio = null;
+var aiSeq = 0;
+var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+function speak(text, rate){
+  if (aiAudio && !aiAudio.paused && !aiAudio.ended) {
+    aiSeq++;
+    aiAudio.pause();
+    try { aiAudio.currentTime = 0; } catch (e) {}
+    return;
+  }
+  var s = window.AI ? window.AI.settings() : null;
+  if (!s || !s.code || !s.ttsOn) { browserSpeak(text, rate); return; }
+  if (HAS_TTS) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+  if (!aiAudio) aiAudio = new Audio();
+  var seq = ++aiSeq;
+  aiAudio.src = SILENT_WAV;
+  var unlock = aiAudio.play();
+  if (unlock && unlock.catch) unlock.catch(function(){});
+  window.AI.tts(text, rate || 0.92).then(function(url){
+    if (seq !== aiSeq) return;
+    aiAudio.src = url;
+    var played = aiAudio.play();
+    if (played && played.catch) {
+      played.catch(function(){ toast('语音已备好，再点一次播放'); });
+    }
+  }).catch(function(e){
+    if (seq !== aiSeq) return;
+    toast((e && e.message ? e.message : 'AI 语音失败') + '，已用浏览器语音');
+    browserSpeak(text, rate);
+  });
 }
 var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
 var SPEAK_SVG = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 1-2 3.7V8.3a4.5 4.5 0 0 1 2 3.7zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
@@ -205,7 +304,7 @@ function renderAll(){
         '<div class="list-head">' +
           '<span class="dot ' + ST_CLASS[r.st] + '" style="margin-top:1px"></span>' +
           '<span class="term" style="flex:1">' + esc(it.term) + ' <span class="ipa" style="font-weight:400;font-size:14px;color:var(--muted)">' + esc(it.ipa) + '</span>' +
-            '<span class="cn">' + esc(it.cn) + '</span></span>' +
+            '<span class="cn">' + esc(it.cn) + '</span></span>' + speakBtn(it.term) +
         '</div>' +
         '<div class="list-body">' +
           '<p><span class="k">英文</span>' + esc(it.en) + '</p>' +
@@ -217,6 +316,12 @@ function renderAll(){
   }
   box.querySelectorAll('.list-item').forEach(function(el){
     el.addEventListener('click', function(){ el.classList.toggle('open'); });
+  });
+  box.querySelectorAll('[data-say]').forEach(function(b){
+    b.addEventListener('click', function(e){
+      e.stopPropagation();
+      speak(b.getAttribute('data-say'));
+    });
   });
   document.getElementById('allFoot').textContent = '共 ' + ITEMS.length + ' 条 · 当前显示 ' + list.length + ' 条';
 }
@@ -342,7 +447,7 @@ function answerHtml(it){
   return '<div class="answer">' +
     '<div class="cn">' + esc(it.cn) + '</div>' +
     '<div class="en">' + esc(it.en) + '</div>' +
-    '<div class="ex">' + highlight(it.ex, it.term) + '</div>' +
+    '<div class="ex">' + highlight(it.ex, it.term) + speakBtn(it.ex) + '</div>' +
     '<div class="note">' + esc(it.note) + '</div>' +
     '<div class="meta"><span>标签：' + esc(it.tags.join(' / ')) + '</span><span>原片 ' + esc(it.tc) + '</span><span>已复习 ' + S.items[it.id].reps + ' 次</span></div>' +
     '</div>';
@@ -387,6 +492,12 @@ function bindSes(it){
       ses.revealed = true;
       document.getElementById('hintBox').style.display = 'none';
       document.getElementById('answerBox').innerHTML = answerHtml(it);
+      document.querySelectorAll('#answerBox [data-say]').forEach(function(b){
+        b.addEventListener('click', function(e){
+          e.stopPropagation();
+          speak(b.getAttribute('data-say'));
+        });
+      });
       document.getElementById('btnReveal').style.display = 'none';
       document.getElementById('gradeBox').classList.add('show');
     });
@@ -513,6 +624,7 @@ document.getElementById('btnIpa').addEventListener('click', function(){
 });
 document.getElementById('btnExport').addEventListener('click', function(){
   var payload = { app: '30天英语背诵', exported: new Date().toISOString(), data: S,
+    custom: customItems,
     arts: (window.ART ? window.ART.dump() : []) };
   var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
@@ -539,6 +651,7 @@ fileInput.addEventListener('change', function(){
       var o = JSON.parse(reader.result);
       var d = o.data || o;
       if (!d.items) throw new Error('bad');
+      if (Array.isArray(o.custom)) mergeCustomItems(o.custom, null, true);
       S = d;
       ITEMS.forEach(function(it){
         if (!S.items[it.id]) S.items[it.id] = { st: '生', due: today(), reps: 0, last: null };
@@ -568,8 +681,49 @@ document.getElementById('btnReset').addEventListener('click', function(){
   resetArmed = false;
   b.textContent = '清空全部进度';
   renderAllTabs();
-  toast('进度已清空，21 条全部回到「生」');
+  toast('进度已清空，全部词条回到「生」');
 });
+
+/* ---------- AI 设置 ---------- */
+function fillAiSettings(){
+  if (!window.AI) return;
+  var s = window.AI.settings();
+  var sel = document.getElementById('aiModel');
+  var code = document.getElementById('aiCode');
+  var voice = document.getElementById('aiVoice');
+  var ttsState = document.getElementById('aiTtsState');
+  if (sel) sel.value = s.model;
+  if (code) code.value = s.code;
+  if (voice) voice.value = s.voice;
+  if (ttsState) ttsState.textContent = s.ttsOn ? '开' : '关';
+}
+document.getElementById('aiSave').addEventListener('click', function(){
+  if (!window.AI) return;
+  window.AI.saveSettings({
+    model: document.getElementById('aiModel').value,
+    code: document.getElementById('aiCode').value,
+    voice: document.getElementById('aiVoice').value
+  });
+  toast('AI 设置已保存');
+});
+document.getElementById('btnAiTts').addEventListener('click', function(){
+  if (!window.AI) return;
+  var on = !window.AI.settings().ttsOn;
+  window.AI.saveSettings({ ttsOn: on });
+  fillAiSettings();
+  toast(on ? '朗读用 AI 语音' : '朗读用浏览器语音');
+});
+fillAiSettings();
+
+/* ---------- 自定义词条对外 ---------- */
+window.VOCAB = {
+  addItems: function(items, sourceTitle){
+    var added = mergeCustomItems(items, sourceTitle, false);
+    if (added) { save(); renderAllTabs(); }
+    return added;
+  },
+  dumpCustom: function(){ return customItems; }
+};
 
 /* 启动 */
 renderFilters();

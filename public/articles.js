@@ -405,7 +405,7 @@
             var r = cur.prog[p + '-' + sIdx];
             var cls = r ? (r.st === '熟' ? ' st-ok' : (r.st === '半熟' ? ' st-half' : ' st-new')) : '';
             return '<span class="sent' + cls + '" data-p="' + p + '" data-s="' + sIdx + '">' +
-              '<span class="idx">' + (p + 1) + '.' + (sIdx + 1) + '</span>' + esc(t) + '</span>';
+              '<span class="idx">' + (p + 1) + '.' + (sIdx + 1) + '</span>' + esc(t) + speakBtn(t) + '</span>';
           }).join('') +
           '</div>';
       }).join('');
@@ -516,6 +516,7 @@
       '<div class="face card fill">' +
         '<div class="ptag">第 ' + (item.p + 1) + ' 段 · 第 ' + (item.s + 1) + ' 句 · ' + words + ' 词</div>' +
         '<div class="mask-sent" id="maskBox">' + maskSentence(sent, show) + '</div>' +
+        '<div class="ans-tools" id="maskTools">' + speakBtn(sent) + '</div>' +
         '<div id="asAnswer"></div>' +
       '</div>';
     document.getElementById('asFoot').innerHTML =
@@ -525,18 +526,25 @@
         '<button class="g2" data-st="半熟"><b>半熟</b><small>3 天后</small></button>' +
         '<button class="g3" data-st="熟"><b>熟</b><small>7 天后</small></button>' +
       '</div>';
+    document.querySelectorAll('#maskTools [data-say]').forEach(function (b) {
+      b.addEventListener('click', function () { speak(b.getAttribute('data-say'), 0.9); });
+    });
     document.getElementById('asReveal').addEventListener('click', function () {
       ses.revealed = true;
       document.getElementById('maskBox').style.display = 'none';
+      document.getElementById('maskTools').style.display = 'none';
       document.getElementById('asAnswer').innerHTML =
         '<div class="answer"><div class="sent-full">' + esc(sent) + '</div>' +
-        '<div class="ans-tools">' + speakBtn(sent) + '</div></div>';
+        '<div class="ans-tools">' + speakBtn(sent) +
+        '<button class="ai-explain-btn" id="asExplain">AI 讲解</button></div>' +
+        '<div id="asExplainBox"></div></div>';
       document.getElementById('asReveal').style.display = 'none';
       document.getElementById('asGrade').classList.add('show');
       var sp = document.querySelectorAll('#asAnswer [data-say]');
       sp.forEach(function (b) {
         b.addEventListener('click', function () { speak(b.getAttribute('data-say'), 0.9); });
       });
+      bindExplain(sent);
     });
     document.querySelectorAll('#asGrade [data-st]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -545,6 +553,45 @@
         ses.stat[st]++;
         ses.i++;
         renderSes();
+      });
+    });
+  }
+
+  function explainHtml(data) {
+    var html = '<div class="ai-box"><div class="ai-tr">' + esc(data.translation || '') + '</div>';
+    if (data.points && data.points.length) {
+      html += '<ul>' + data.points.map(function (pt) {
+        return '<li><b>' + esc(pt.term) + '</b>　' + esc(pt.note) + '</li>';
+      }).join('') + '</ul>';
+    }
+    if (data.grammar) html += '<div class="ai-gram">' + esc(data.grammar) + '</div>';
+    return html + '</div>';
+  }
+
+  function bindExplain(sent) {
+    var btn = document.getElementById('asExplain');
+    var box = document.getElementById('asExplainBox');
+    if (!btn || !box || !window.AI) return;
+    var hit = window.AI.cached(sent);
+    if (hit) {
+      box.innerHTML = explainHtml(hit);
+      btn.textContent = '已讲解';
+      btn.disabled = true;
+      return;
+    }
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      btn.textContent = '讲解中…';
+      window.AI.explain(sent).then(function (data) {
+        if (!document.body.contains(box)) return;
+        box.innerHTML = explainHtml(data);
+        btn.textContent = '已讲解';
+      }).catch(function (e) {
+        toast(e && e.message ? e.message : 'AI 讲解失败');
+        if (document.body.contains(btn)) {
+          btn.disabled = false;
+          btn.textContent = 'AI 讲解';
+        }
       });
     });
   }
@@ -749,6 +796,7 @@
         '</div>';
     }).join('') +
       '<div class="rev-foot"><button class="rev-act" data-act="add">＋ 追加一段</button>' +
+      '<button class="rev-act" data-act="ai-clean" id="revAiClean">AI 清洗</button>' +
       '<button class="rev-act del" id="revClear">清空全部</button></div>';
     body.innerHTML = html;
     body.querySelectorAll('.rev-ta').forEach(autoGrow);
@@ -793,7 +841,28 @@
       if (!b) return;
       var act = b.dataset.act;
       var i = b.dataset.i !== undefined ? +b.dataset.i : -1;
-      if (act === 'del') {
+      if (act === 'ai-clean') {
+        if (!window.AI) return;
+        var joined = revParas.join('').trim();
+        if (!joined) { toast('先有内容再清洗'); return; }
+        b.disabled = true;
+        b.textContent = 'AI 清洗中…';
+        window.AI.clean(revParas.slice()).then(function (data) {
+          if (!data || !Array.isArray(data.paras) || !data.paras.length) {
+            throw new Error('AI 清洗返回为空，原文未动');
+          }
+          revParas = data.paras;
+          renderRev();
+          toast('已清洗，请核对');
+        }).catch(function (e) {
+          toast(e && e.message ? e.message : 'AI 清洗失败，原文未动');
+          if (document.body.contains(b)) {
+            b.disabled = false;
+            b.textContent = 'AI 清洗';
+          }
+        });
+      }
+      else if (act === 'del') {
         if (b.dataset.armed !== '1') {
           b.dataset.armed = '1'; b.textContent = '确定？';
           setTimeout(function () { b.dataset.armed = '0'; if (b.parentNode) b.textContent = '删除'; }, 2600);
@@ -889,6 +958,9 @@
       renderList();
       renderHomeEntry();
     });
+    document.getElementById('avVocab').addEventListener('click', extractVocab);
+    document.getElementById('vocabCancel').addEventListener('click', closeVocabSheet);
+    document.getElementById('vocabConfirm').addEventListener('click', confirmVocab);
     document.getElementById('avBack').addEventListener('click', closeArticle);
     document.getElementById('avEdit').addEventListener('click', openEdit);
     document.getElementById('avStart').addEventListener('click', startSes);
@@ -916,6 +988,46 @@
       closeArticle();
       toast('已删除这篇文章');
     });
+  }
+
+  /* ---------------- AI 生词提取 ---------------- */
+  var pendingVocab = null;
+
+  function extractVocab() {
+    if (!cur || !window.AI) return;
+    var btn = document.getElementById('avVocab');
+    var text = cur.paras.map(function (sents) { return sents.join(' '); }).join('\n\n');
+    btn.disabled = true;
+    btn.textContent = '提取中…';
+    window.AI.vocab(cur.title, text).then(function (data) {
+      pendingVocab = (data && data.items) || [];
+      if (!pendingVocab.length) { toast('没挑出值得背的词'); return; }
+      document.getElementById('vocabList').innerHTML = pendingVocab.map(function (it) {
+        return '<div class="vocab-item"><span class="vt">' + esc(it.term) + '</span>' +
+          '<span class="tag">' + esc(it.type || '单词') + '</span>' +
+          '<span class="vc">' + esc(it.cn || '') + '</span></div>';
+      }).join('');
+      document.getElementById('vocabConfirm').textContent =
+        '加入词条库（' + pendingVocab.length + '）';
+      document.getElementById('vocabSheet').classList.add('open');
+    }).catch(function (e) {
+      toast(e && e.message ? e.message : '生词提取失败');
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '提取生词';
+    });
+  }
+
+  function closeVocabSheet() {
+    document.getElementById('vocabSheet').classList.remove('open');
+    pendingVocab = null;
+  }
+
+  function confirmVocab() {
+    if (!pendingVocab || !window.VOCAB) { closeVocabSheet(); return; }
+    var added = window.VOCAB.addItems(pendingVocab, cur ? cur.title : 'AI 提取');
+    closeVocabSheet();
+    toast(added ? '已加入 ' + added + ' 条新词条' : '这些词条都已经有了');
   }
 
   /* ---------------- 对外 ---------------- */

@@ -1,4 +1,5 @@
 name = "english-recite"
+main = "src/worker.js"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "public"
 routes = [
@@ -7,3 +8,5 @@ routes = [
 
 [assets]
 directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]

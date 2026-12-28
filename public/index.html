@@ -423,6 +423,37 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .g-card h3{font-size:19px}
 .sheet h3{font-size:19px}
 .sent-full{font-size:18px}
+/* ---------- AI ---------- */
+.ai-row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line2)}
+.ai-row label{font-family:var(--sans);font-size:12.5px;letter-spacing:.1em;color:var(--ink2);flex:0 0 64px}
+.ai-row select,.ai-row input{flex:1;min-width:0;border:0;border-bottom:1px solid var(--line);border-radius:0;
+  background:none;padding:8px 0;font-family:var(--sans);font-size:14px;color:var(--ink)}
+.ai-row select:focus,.ai-row input:focus{outline:none;border-bottom-color:var(--accent)}
+.ai-save{width:100%;margin-top:16px}
+.ai-hint{font-family:var(--sans);font-size:11.5px;line-height:1.8;color:var(--muted);margin-top:10px}
+.ans-tools{align-items:center;gap:14px}
+.ai-explain-btn{background:none;border:1px solid var(--faint);border-radius:0;padding:7px 13px;
+  font-family:var(--sans);font-size:12px;letter-spacing:.12em;color:var(--accent);cursor:pointer}
+.ai-explain-btn:disabled{color:var(--muted);cursor:default}
+.ai-box{margin-top:18px;border-top:1px solid var(--line2);padding-top:14px;text-align:left}
+.ai-box .ai-tr{font-family:var(--serif);font-size:17px;line-height:1.85;color:var(--ink)}
+.ai-box ul{margin:12px 0 0;padding:0;list-style:none}
+.ai-box li{font-size:14.5px;line-height:1.9;color:var(--ink2);padding:5px 0;border-bottom:1px solid var(--line2)}
+.ai-box li b{color:var(--accent);font-weight:500}
+.ai-box .ai-gram{margin-top:12px;font-size:14.5px;line-height:1.9;color:var(--ink2)}
+.ai-box .ai-gram::before{content:'句式';display:block;font-family:var(--sans);font-size:10.5px;
+  letter-spacing:.24em;color:var(--faint);margin-bottom:5px}
+.av-foot{display:flex;gap:10px}
+.av-foot #avStart{flex:1}
+#vocabSheet{position:fixed;inset:0;z-index:80;background:rgba(61,54,45,.16);backdrop-filter:blur(2px);
+  display:none;align-items:flex-end;justify-content:center}
+#vocabSheet.open{display:flex}
+.vocab-item{display:flex;align-items:baseline;gap:10px;padding:11px 0;border-bottom:1px solid var(--line2)}
+.vocab-item .vt{font-family:var(--serif);font-size:17px;color:var(--ink)}
+.vocab-item .vc{flex:1;font-size:13.5px;color:var(--muted);line-height:1.7}
+.sent .speak,.list-item .speak{padding:2px 0 2px 10px}
+.sent .speak svg,.list-item .speak svg{width:14px;height:14px}
+.list-head{align-items:flex-start}
 </style>
 </head>
 <body>
@@ -504,6 +535,34 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
         <div class="kv"><span>已导入文章</span><b id="mArts">0 篇</b></div>
         <div class="sec-label"><span>Settings</span></div>
         <button class="act-btn" id="btnIpa"><span>卡片上显示音标</span><span class="arrow" id="ipaState">开</span></button>
+        <div class="ai-row">
+          <label for="aiModel">AI 模型</label>
+          <select id="aiModel">
+            <option value="deepseek-ai/DeepSeek-V4-Flash">DeepSeek V4-Flash（默认 · 快）</option>
+            <option value="deepseek-ai/DeepSeek-V3.2">DeepSeek V3.2（讲解更细）</option>
+            <option value="Qwen/Qwen3-32B">Qwen3-32B（便宜备选）</option>
+          </select>
+        </div>
+        <div class="ai-row">
+          <label for="aiCode">访问码</label>
+          <input id="aiCode" type="password" autocomplete="off" placeholder="填好后才能用 AI 功能">
+        </div>
+        <div class="ai-row">
+          <label for="aiVoice">朗读音色</label>
+          <select id="aiVoice">
+            <option value="claire">Claire（女声 · 默认）</option>
+            <option value="anna">Anna（女声）</option>
+            <option value="bella">Bella（女声）</option>
+            <option value="diana">Diana（女声）</option>
+            <option value="alex">Alex（男声）</option>
+            <option value="benjamin">Benjamin（男声）</option>
+            <option value="charles">Charles（男声）</option>
+            <option value="david">David（男声）</option>
+          </select>
+        </div>
+        <button class="act-btn" id="btnAiTts"><span>朗读用 AI 语音</span><span class="arrow" id="aiTtsState">开</span></button>
+        <button class="btn btn-ghost ai-save" id="aiSave">保存 AI 设置</button>
+        <div class="ai-hint">AI 讲解、生词提取、智能清洗走硅基流动，访问码只存在这台设备上。</div>
         <button class="act-btn" id="btnExport"><span>导出全部进度（含文章）</span><span class="arrow">↓</span></button>
         <button class="act-btn" id="btnImport"><span>导入进度</span><span class="arrow">↑</span></button>
         <button class="act-btn danger" id="btnReset"><span>清空全部进度</span><span class="arrow">↺</span></button>
@@ -557,7 +616,8 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
     </div>
     <div class="av-body" id="avBody"></div>
     <div class="av-foot">
-      <button class="btn btn-primary" style="width:100%" id="avStart">开始逐句背诵</button>
+      <button class="btn btn-primary" id="avStart">开始逐句背诵</button>
+      <button class="btn btn-ghost" id="avVocab">提取生词</button>
     </div>
   </div>
 
@@ -596,10 +656,24 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
     </div>
   </div>
 
+  <div id="vocabSheet">
+    <div class="sheet">
+      <div class="sheet-grab"></div>
+      <h3>提取生词</h3>
+      <div class="sub">AI 从这篇文章里挑的表达，确认后加入词条库，从「生」开始背。</div>
+      <div id="vocabList"></div>
+      <div class="sheet-foot">
+        <button class="btn btn-ghost" id="vocabCancel" style="flex:0 0 auto;padding:13px 20px">取消</button>
+        <button class="btn btn-primary" id="vocabConfirm">加入词条库</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast"></div>
 </div>
 <script src="./data.js"></script>
 <script src="./vendor/pdf.min.js"></script>
+<script src="./ai.js"></script>
 <script src="./app.js"></script>
 <script src="./articles.js"></script>
 </body>
