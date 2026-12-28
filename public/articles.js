@@ -368,7 +368,7 @@
     cur = store.arts.filter(function (a) { return a.id === id; })[0];
     if (!cur) return;
     cur.lastAt = new Date().toISOString();
-    save();
+    saveStore();
     armedDel = false;
     document.getElementById('avTitle').textContent = cur.title;
     document.getElementById('avMore').textContent = '⋯';
