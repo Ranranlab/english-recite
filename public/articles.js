@@ -297,7 +297,8 @@
   function renderList() {
     var box = document.getElementById('artList');
     if (!store.arts.length) {
-      box.innerHTML = '<div class="card empty"><b>还没有导入文章</b>' +
+      box.innerHTML = '<div class="empty"><img src="./art/pot.jpg" alt="">' +
+        '<b>还没有导入文章</b>' +
         '点右上角「＋ 导入」，把 PDF 拖进来或直接粘贴正文，' +
         '我会抠掉页眉页脚、把断行接回去，再按句拆好。</div>';
     } else {
@@ -392,7 +393,7 @@
         var txt = sents.join(' ');
         return '<div class="para">' +
           '<div class="para-h">第 ' + (p + 1) + ' 段 ' + speakBtn(txt) + '</div>' +
-          '<p style="font-size:15.5px;line-height:1.95;margin:0">' + esc(txt) + '</p>' +
+          '<p>' + esc(txt) + '</p>' +
           '</div>';
       }).join('');
     } else {
@@ -528,7 +529,7 @@
       document.getElementById('maskBox').style.display = 'none';
       document.getElementById('asAnswer').innerHTML =
         '<div class="answer"><div class="sent-full">' + esc(sent) + '</div>' +
-        '<div style="margin-top:12px">' + speakBtn(sent) + '</div></div>';
+        '<div class="ans-tools">' + speakBtn(sent) + '</div></div>';
       document.getElementById('asReveal').style.display = 'none';
       document.getElementById('asGrade').classList.add('show');
       var sp = document.querySelectorAll('#asAnswer [data-say]');
@@ -550,9 +551,9 @@
   function maskSentence(text, show) {
     return text.split(/\s+/).map(function (w, i) {
       if (i < show) return esc(w);
-      var n = w.replace(/[^A-Za-z0-9'-]/g, '').length;
-      var px = Math.max(10, Math.min(46, n * 7 + 8));
-      return '<span class="mk" style="width:' + px + 'px"></span>';
+      var core = w.replace(/[^A-Za-z0-9'-]/g, '');
+      var px = Math.max(9, Math.min(26, 8 + core.length * 1.6));
+      return '<span class="mk">' + esc(w.charAt(0)) + '<i style="width:' + px + 'px"></i></span>';
     }).join(' ');
   }
 

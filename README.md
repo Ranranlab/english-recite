@@ -30,6 +30,9 @@ public/                     ← 站点根目录，Cloudflare Pages 的 output �
   icon-192.png icon-512.png
   vendor/pdf.min.js        pdf.js 3.11（主程序）
   vendor/pdf.worker.min.js pdf.js 工作线程（1MB，必须一起部署，否则 PDF 导入失效）
+  fonts/*.woff2            EB Garamond（拉丁字母衬线体，SIL OFL）
+  art/hero.jpg             首页水彩插画
+  art/pot.jpg              空状态小花盆
 wrangler.toml
 .github/workflows/deploy.yml
 ```
@@ -85,6 +88,11 @@ Pages 项目 → Custom domains → Set up a custom domain，填子域名即可�
 - 单篇上限 1500 句 / 26 万字符，单文件 20MB。
 - 进度保存在访问者本机浏览器，不做账号同步；跨设备靠导出/导入 JSON。
 - 浏览器 TTS 音质依赖系统语音包，iOS/安卓的英式发音效果不同。
+
+## 视觉
+
+奶油纸色底（#FDF9F1）+ 衬线字体 + 宽字距小标签 + 大量留白，英文用 EB Garamond（本地 woff2，不走 Google Fonts），中文回退到系统宋体（Songti SC / Noto Serif CJK SC）。
+`art/` 下两张水彩插画由 AI 生成，边缘做了向底色的羽化渐变，随本项目自由使用。
 
 ## 内容来源
 

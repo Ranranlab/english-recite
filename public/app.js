@@ -135,8 +135,10 @@ var SPEAK_SVG = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a
 /* ============ 页面渲染 ============ */
 function renderToday(){
   var now = new Date();
+  var EW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  var EM = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   document.getElementById('heroDate').textContent =
-    (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · ' + WEEK[now.getDay()];
+    EW[now.getDay()] + ' · ' + EM[now.getMonth()] + ' ' + now.getDate();
   var due = dueIds();
   var c = counts();
   document.getElementById('todayCount').textContent = due.length;

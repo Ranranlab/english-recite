@@ -1,9 +1,14 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v2';
+var CACHE = 'bcz-v3';
 var ASSETS = [
   './', './index.html', './data.js', './app.js', './articles.js',
   './manifest.json', './icon-192.png', './icon-512.png',
-  './vendor/pdf.min.js', './vendor/pdf.worker.min.js'
+  './vendor/pdf.min.js', './vendor/pdf.worker.min.js',
+  './fonts/eb-garamond-latin-400-normal.woff2',
+  './fonts/eb-garamond-latin-400-italic.woff2',
+  './fonts/eb-garamond-latin-500-normal.woff2',
+  './fonts/eb-garamond-latin-600-normal.woff2',
+  './art/hero.jpg', './art/pot.jpg'
 ];
 
 self.addEventListener('install', function (e) {
