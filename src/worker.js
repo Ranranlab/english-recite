@@ -265,6 +265,26 @@ async function upstreamError(upstream, label) {
   return jsonResponse({ error: label + '（上游 ' + upstream.status + (detail ? '：' + detail : '') + '）' }, 502);
 }
 
+function fetchTtsUpstream(env, text, body) {
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, 60000);
+  return fetch(TTS_UPSTREAM, {
+    method: 'POST',
+    signal: ctrl.signal,
+    headers: {
+      'content-type': 'application/json',
+      'authorization': 'Bearer ' + env.SILICONFLOW_API_KEY
+    },
+    body: JSON.stringify({
+      model: TTS_MODEL,
+      input: text,
+      voice: TTS_MODEL + ':' + pickVoice(body.voice),
+      response_format: 'mp3',
+      speed: clampSpeed(body.speed)
+    })
+  }).finally(function () { clearTimeout(timer); });
+}
+
 async function handleTts(request, env) {
   if (!env.SILICONFLOW_API_KEY || !env.ACCESS_CODE) {
     return jsonResponse({ error: 'AI 未配置' }, 503);
@@ -281,29 +301,15 @@ async function handleTts(request, env) {
   var text = str(body && body.text, 600).trim();
   if (!text) return jsonResponse({ error: '缺少要朗读的文本' }, 400);
 
-  var ctrl = new AbortController();
-  var timer = setTimeout(function () { ctrl.abort(); }, 60000);
   var upstream;
   try {
-    upstream = await fetch(TTS_UPSTREAM, {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: {
-        'content-type': 'application/json',
-        'authorization': 'Bearer ' + env.SILICONFLOW_API_KEY
-      },
-      body: JSON.stringify({
-        model: TTS_MODEL,
-        input: text,
-        voice: TTS_MODEL + ':' + pickVoice(body.voice),
-        response_format: 'mp3',
-        speed: clampSpeed(body.speed)
-      })
-    });
+    upstream = await fetchTtsUpstream(env, text, body);
+    if (upstream.status === 429) {
+      await new Promise(function (r) { setTimeout(r, 2500); });
+      upstream = await fetchTtsUpstream(env, text, body);
+    }
   } catch (e) {
     return jsonResponse({ error: '语音服务连接超时，稍后再试' }, 502);
-  } finally {
-    clearTimeout(timer);
   }
   if (!upstream.ok || !upstream.body) {
     return upstreamError(upstream, '语音服务暂时不可用');
