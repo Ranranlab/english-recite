@@ -122,6 +122,21 @@
     return html;
   }
 
+  function speakBtnHtml(text) {
+    var t = String(text || '').replace(/"/g, '').slice(0, 600);
+    if (!t) return '';
+    var svg = (typeof SPEAK_SVG !== 'undefined') ? SPEAK_SVG : '';
+    return '<button class="speak" data-say="' + escHtml(t) + '" aria-label="朗读">' + svg + '</button>';
+  }
+  function bindSpeak(root) {
+    root.querySelectorAll('[data-say]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (typeof speak === 'function') speak(b.getAttribute('data-say'), 0.9, b);
+      });
+    });
+  }
+
   /* ---------------- 笔记列表（词条 tab） ---------------- */
   function renderNotes() {
     var box = document.getElementById('notesBox');
@@ -134,19 +149,20 @@
       return '<div class="note-item" data-note-item="' + escHtml(n.id) + '">' +
         '<div class="note-head">' +
           '<span class="tag">' + escHtml(n.kind) + '</span>' +
-          '<span class="note-title">' + escHtml(n.title) + '</span>' +
+          '<span class="note-title">' + escHtml(n.title) + '</span>' + speakBtnHtml(n.title) +
           (n.ipa && n.ipa !== '—' ? '<span class="ipa">' + escHtml(n.ipa) + '</span>' : '') +
         '</div>' +
         '<div class="note-cn">' + escHtml(n.cn) +
           (n.src ? '<span class="note-src"> · ' + escHtml(n.src) + '</span>' : '') + '</div>' +
         '<div class="note-body">' +
           (n.detail ? '<p>' + escHtml(n.detail) + '</p>' : '') +
-          (n.example ? '<p class="note-ex">' + escHtml(n.example) + '</p>' : '') +
+          (n.example ? '<p class="note-ex">' + escHtml(n.example) + speakBtnHtml(n.example) + '</p>' : '') +
           (n.sentence && n.sentence !== n.example
             ? '<p class="note-sent">原句：' + escHtml(n.sentence) + '</p>' : '') +
           '<button class="rev-act del" data-note-del="' + escHtml(n.id) + '">删除这条笔记</button>' +
         '</div></div>';
     }).join('');
+    bindSpeak(box);
     box.querySelectorAll('[data-note-item]').forEach(function (el) {
       el.addEventListener('click', function () { el.classList.toggle('open'); });
     });
@@ -188,18 +204,18 @@
   });
 
   function askHeadHtml(selection, sentence) {
-    return '<div class="ask-sel"><mark class="note-hl">' + escHtml(selection) + '</mark></div>' +
+    return '<div class="ask-sel"><mark class="note-hl">' + escHtml(selection) + '</mark>' + speakBtnHtml(selection) + '</div>' +
       (sentence && sentence !== selection
         ? '<div class="ask-sent">' + escHtml(sentence) + '</div>' : '');
   }
   function askResultHtml(d) {
     return '<div class="ask-kind"><span class="tag">' + escHtml(d.kind) + '</span>' +
-      '<span class="ask-title">' + escHtml(d.title) + '</span>' +
+      '<span class="ask-title">' + escHtml(d.title) + '</span>' + speakBtnHtml(d.title) +
       (d.ipa && d.ipa !== '—' ? '<span class="ipa">' + escHtml(d.ipa) + '</span>' : '') +
       '</div>' +
       '<div class="ask-cn">' + escHtml(d.cn) + '</div>' +
       (d.detail ? '<div class="ask-detail">' + escHtml(d.detail) + '</div>' : '') +
-      (d.example ? '<div class="ask-ex">' + escHtml(d.example) + '</div>' : '');
+      (d.example ? '<div class="ask-ex">' + escHtml(d.example) + speakBtnHtml(d.example) + '</div>' : '');
   }
 
   function openAsk(selection, sentence, src) {
@@ -213,6 +229,7 @@
     saveBtn.textContent = '存为笔记';
     body.innerHTML = askHeadHtml(selection, sentence) +
       '<div class="ask-loading">讲解中…</div>';
+    bindSpeak(body);
     sheet.classList.add('open');
     if (!window.AI) {
       body.innerHTML = askHeadHtml(selection, sentence) +
@@ -223,6 +240,7 @@
       if (!pendingAsk || pendingAsk.selection !== selection) return;
       pendingAsk.data = data;
       body.innerHTML = askHeadHtml(selection, sentence) + askResultHtml(data);
+      bindSpeak(body);
       saveBtn.disabled = false;
     }).catch(function (e) {
       if (!pendingAsk || pendingAsk.selection !== selection) return;
@@ -241,6 +259,7 @@
     body.innerHTML = askHeadHtml(note.selection, note.sentence) +
       askResultHtml(note) +
       (note.src ? '<div class="ask-src">来自《' + escHtml(note.src) + '》</div>' : '');
+    bindSpeak(body);
     saveBtn.style.display = '';
     saveBtn.disabled = false;
     saveBtn.textContent = '删除这条笔记';
