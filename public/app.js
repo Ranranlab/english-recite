@@ -212,12 +212,14 @@ function speak(text, rate){
   if (HAS_TTS) { try { window.speechSynthesis.cancel(); } catch (e) {} }
   if (!aiAudio) aiAudio = new Audio();
   var seq = ++aiSeq;
+  toast('语音合成中…');
   aiAudio.src = SILENT_WAV;
   var unlock = aiAudio.play();
   if (unlock && unlock.catch) unlock.catch(function(){});
   window.AI.tts(text, rate || 0.92).then(function(url){
     if (seq !== aiSeq) return;
     aiAudio.src = url;
+    aiAudio.onerror = function(){ if (seq === aiSeq) toast('音频播放失败，已用浏览器语音'); browserSpeak(text, rate); };
     var played = aiAudio.play();
     if (played && played.catch) {
       played.catch(function(){ toast('语音已备好，再点一次播放'); });

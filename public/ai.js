@@ -97,7 +97,10 @@
     var sp = typeof speed === 'number' && isFinite(speed) ? speed : 1;
     var key = s.voice + '|' + sp + '|' + text;
     if (ttsCache[key]) return Promise.resolve(ttsCache[key]);
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 25000) : null;
     return fetch('/api/tts', {
+      signal: ctl ? ctl.signal : undefined,
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -112,8 +115,10 @@
       }
       return res.blob();
     }, function () {
-      throw new Error('网络不通，语音请求没发出去');
+      throw new Error('语音请求超时或网络不通');
     }).then(function (blob) {
+      if (timer) clearTimeout(timer);
+      if (!blob || blob.size < 200) throw new Error('语音服务返回了空音频');
       var url = URL.createObjectURL(blob);
       ttsCache[key] = url;
       return url;
