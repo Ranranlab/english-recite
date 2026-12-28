@@ -223,6 +223,8 @@ function speak(text, rate, btnEl, opts){
     return;
   }
   var s = window.AI ? window.AI.settings() : null;
+  if (opts && typeof opts.speed === 'number') rate = opts.speed;
+  else if (s && typeof s.ttsSpeed === 'number') rate = s.ttsSpeed;
   var hasCode = s && (s.code || (opts && opts.code));
   if (!hasCode || (!s.ttsOn && !(opts && opts.force))) { browserSpeak(text, rate); return; }
   if (HAS_TTS) { try { window.speechSynthesis.cancel(); } catch (e) {} }
@@ -761,6 +763,10 @@ function fillAiSettings(){
   aiVoiceDraft.siliconflow = s.voiceSf;
   aiVoiceDraft.openai = s.voiceOa;
   if (provider) provider.value = s.ttsProvider;
+  var speed = document.getElementById('aiSpeed');
+  var speedVal = document.getElementById('aiSpeedVal');
+  if (speed) speed.value = s.ttsSpeed;
+  if (speedVal) speedVal.textContent = Number(s.ttsSpeed).toFixed(2) + '×';
   renderAiVoiceOptions(s.ttsProvider, s.voice);
   if (ttsState) ttsState.textContent = s.ttsOn ? '开' : '关';
 }
@@ -782,7 +788,8 @@ document.getElementById('aiSave').addEventListener('click', function(){
     code: document.getElementById('aiCode').value,
     ttsProvider: provider,
     voiceSf: aiVoiceDraft.siliconflow,
-    voiceOa: aiVoiceDraft.openai
+    voiceOa: aiVoiceDraft.openai,
+    ttsSpeed: parseFloat(document.getElementById('aiSpeed').value)
   });
   toast('AI 设置已保存');
 });
@@ -793,13 +800,17 @@ document.getElementById('btnAiTts').addEventListener('click', function(){
   fillAiSettings();
   toast(on ? '朗读用 AI 语音' : '朗读用浏览器语音');
 });
+document.getElementById('aiSpeed').addEventListener('input', function(){
+  document.getElementById('aiSpeedVal').textContent = Number(this.value).toFixed(2) + '×';
+});
 document.getElementById('aiVoiceTrial').addEventListener('click', function(){
   var provider = document.getElementById('aiTtsProvider').value === 'openai'
     ? 'openai' : 'siliconflow';
   var voice = document.getElementById('aiVoice').value;
   var code = document.getElementById('aiCode').value.trim();
   speak('The first follower is what transforms a lone nut into a leader.', 0.92, this,
-        { provider: provider, voice: voice, code: code || undefined, force: true });
+        { provider: provider, voice: voice, code: code || undefined, force: true,
+          speed: parseFloat(document.getElementById('aiSpeed').value) });
 });
 fillAiSettings();
 

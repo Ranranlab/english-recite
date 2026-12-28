@@ -29,7 +29,9 @@
       voiceSf: voiceSf,
       voiceOa: voiceOa,
       voice: ttsProvider === 'openai' ? voiceOa : voiceSf,
-      ttsOn: o.ttsOn !== false
+      ttsOn: o.ttsOn !== false,
+      ttsSpeed: (typeof o.ttsSpeed === 'number' && isFinite(o.ttsSpeed))
+        ? Math.min(1.3, Math.max(0.7, o.ttsSpeed)) : 0.92
     };
   }
 
@@ -48,6 +50,9 @@
       else next.voiceSf = partial.voice;
     }
     if (partial && typeof partial.ttsOn === 'boolean') next.ttsOn = partial.ttsOn;
+    if (partial && typeof partial.ttsSpeed === 'number' && isFinite(partial.ttsSpeed)) {
+      next.ttsSpeed = Math.min(1.3, Math.max(0.7, partial.ttsSpeed));
+    }
     next.voice = next.ttsProvider === 'openai' ? next.voiceOa : next.voiceSf;
     try { localStorage.setItem(SKEY, JSON.stringify(next)); } catch (e) {}
     return next;
