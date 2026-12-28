@@ -371,15 +371,7 @@
     var rect;
     try { rect = sel.getRangeAt(0).getBoundingClientRect(); } catch (e) { hideFab(); return; }
     if (!rect || (!rect.width && !rect.height)) { hideFab(); return; }
-    fab.classList.add('show');
-    var fw = fab.offsetWidth || 72, fh = fab.offsetHeight || 36;
-    var x = rect.left + rect.width / 2 - fw / 2;
-    x = Math.max(10, Math.min(x, window.innerWidth - fw - 10));
-    /* iOS 系统菜单贴着选区下方出现，按钮再往下让开一截；下方放不下才放上方 */
-    var y = rect.bottom + 72;
-    if (y + fh > window.innerHeight - 10) y = Math.max(10, rect.top - fh - 72);
-    fab.style.left = x + 'px';
-    fab.style.top = y + 'px';
+    fab.classList.add('show');   /* 按钮钉在右下角（CSS），不跟系统菜单抢位置 */
   }
 
   function scheduleCheck() {
