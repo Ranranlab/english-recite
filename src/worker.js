@@ -398,8 +398,47 @@ async function handleTts(request, env) {
   });
 }
 
+/* ---------- Content-Security-Policy ----------
+   只给 HTML 响应加（wrangler.toml run_worker_first 只拦 / 与 *.html，
+   其余静态资源不经 worker，性能无影响）。
+   - script-src 'self'：无内联脚本/内联事件（已清掉唯一的 onclick），
+     内嵌图片是 data URI 走 img-src，不受影响。
+   - style-src 保留 'unsafe-inline'：页面大量内联 style 属性，
+     全量改外链成本高且收益低，样式注入风险远小于脚本。
+   - connect-src https: 全放行：BYOK 自定义接口与各家 API 浏览器直连
+     需要任意 https 域名，这是分享模式的取舍；脚本来源已被锁死，
+     即使有 XSS 也跑不起来。
+   - media-src blob:/data:：TTS 音频走 blob URL 播放。
+   - worker-src blob:：pdf.js worker 兼容。 */
+var CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self' https:",
+  "media-src 'self' blob: data:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'"
+].join('; ');
+
+function withSecurityHeaders(response) {
+  var ct = response.headers.get('content-type') || '';
+  if (ct.indexOf('text/html') < 0) return response;
+  var headers = new Headers(response.headers);
+  headers.set('content-security-policy', CSP);
+  headers.set('x-content-type-options', 'nosniff');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: headers
+  });
+}
+
 export { MODELS, DEFAULT_MODEL, pickModel, extractJson, buildPrompt, normalize, authGate, rateMap,
-         OPENAI_TTS_VOICES, pickOpenAiVoice, pickTtsProvider, clampSpeed };
+         OPENAI_TTS_VOICES, pickOpenAiVoice, pickTtsProvider, clampSpeed,
+         CSP, withSecurityHeaders };
 
 export default {
   async fetch(request, env) {
@@ -413,6 +452,7 @@ export default {
     if (url.pathname.indexOf('/api/') === 0) {
       return jsonResponse({ error: '接口不存在' }, 404);
     }
-    return env.STATIC.fetch(request);
+    var res = await env.STATIC.fetch(request);
+    return withSecurityHeaders(res);
   }
 };

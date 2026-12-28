@@ -18,23 +18,36 @@
   function say(msg) { if (typeof toast === 'function') toast(msg); }
 
   /* ---------------- 笔记库 ---------------- */
-  function sanitizeNote(n) {
+  var ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+  function validId(id) { return typeof id === 'string' && ID_RE.test(id); }
+  function limitStr(v, max) { return String(v == null ? '' : v).slice(0, max); }
+  function validIso(v) {
+    if (typeof v !== 'string') return false;
+    var m = v.match(/^(\d{4})-(\d{2})-(\d{2})(T|$)/);
+    if (!m) return false;
+    var dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return dt.getUTCFullYear() === +m[1] && dt.getUTCMonth() === +m[2] - 1 &&
+      dt.getUTCDate() === +m[3];
+  }
+  /* strictId: 导入备份时 id 不合规丢弃该条；本地新建允许生成 */
+  function sanitizeNote(n, strictId) {
     n = n || {};
-    var selection = String(n.selection || '').trim();
+    var selection = limitStr(n.selection, 500).trim();
     if (!selection) return null;
+    if (strictId && n.id != null && !validId(n.id)) return null;
     return {
-      id: typeof n.id === 'string' && n.id ? n.id
+      id: validId(n.id) ? n.id
         : 'n' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100),
       kind: n.kind === '句式' ? '句式' : '词组',
-      title: String(n.title || selection),
-      ipa: String(n.ipa || '—'),
+      title: limitStr(n.title || selection, 200),
+      ipa: limitStr(n.ipa || '—', 100),
       selection: selection,
-      sentence: String(n.sentence || ''),
-      cn: String(n.cn || ''),
-      detail: String(n.detail || ''),
-      example: String(n.example || ''),
-      src: String(n.src || ''),
-      at: String(n.at || new Date().toISOString())
+      sentence: limitStr(n.sentence, 2000),
+      cn: limitStr(n.cn, 5000),
+      detail: limitStr(n.detail, 5000),
+      example: limitStr(n.example, 2000),
+      src: limitStr(n.src, 200),
+      at: validIso(n.at) ? n.at : new Date().toISOString()
     };
   }
   function loadNotes() {
@@ -70,12 +83,14 @@
     if (notes.length !== before) { saveNotes(); renderNotes(); }
     return notes.length !== before;
   }
+  /* 返回 {added, dropped}：dropped 为 id 不合规被丢弃的笔记数 */
   function mergeNotes(list) {
-    var added = 0;
-    (list || []).slice().reverse().forEach(function (raw) {
+    var added = 0, dropped = 0;
+    (Array.isArray(list) ? list.slice(0, 2000) : []).slice().reverse().forEach(function (raw) {
+      if (raw && raw.id != null && !validId(raw.id)) { dropped++; return; }
       if (addNote(raw)) added++;
     });
-    return added;
+    return { added: added, dropped: dropped };
   }
 
   /* ---------------- 原文高亮 ---------------- */

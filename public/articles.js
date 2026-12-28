@@ -31,12 +31,91 @@
   }
 
   /* ---------------- 存储 ---------------- */
+  /* 导入/存储数据清洗：备份文件按不可信处理 */
+  var ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+  function validId(id) { return typeof id === 'string' && ID_RE.test(id); }
+  function limitStr(v, max) { return String(v == null ? '' : v).slice(0, max); }
+  function clampCount(v) {
+    var n = Math.floor(Number(v));
+    if (!isFinite(n) || n < 0) return 0;
+    return Math.min(n, 10000);
+  }
+  function validDateStr(v) {
+    if (typeof v !== 'string') return false;
+    var m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return false;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+  }
+  function validIso(v) {
+    return typeof v === 'string' && validDateStr(v.slice(0, 10)) &&
+      (v.length === 10 || v.charAt(10) === 'T');
+  }
+  /* 返回清洗后的文章或 null（id 不合规/无正文则丢弃） */
+  function sanitizeArticle(a) {
+    if (!a || typeof a !== 'object' || !validId(a.id)) return null;
+    var paras = [];
+    var total = 0;
+    (Array.isArray(a.paras) ? a.paras : []).slice(0, 500).forEach(function (sents) {
+      if (!Array.isArray(sents)) return;
+      var clean = [];
+      sents.forEach(function (t) {
+        if (total >= MAX_SENTS) return;
+        var str = limitStr(t, 2000);
+        if (str.trim()) { clean.push(str); total++; }
+      });
+      if (clean.length) paras.push(clean);
+    });
+    if (!paras.length) return null;
+    var prog = {};
+    var srcProg = (a.prog && typeof a.prog === 'object') ? a.prog : {};
+    Object.keys(srcProg).forEach(function (k) {
+      var m = k.match(/^(\d{1,4})-(\d{1,4})$/);
+      if (!m) return;
+      var pi = +m[1], si = +m[2];
+      if (!paras[pi] || si >= paras[pi].length) return;
+      var r = srcProg[k] || {};
+      prog[k] = {
+        st: ['生', '半熟', '熟'].indexOf(r.st) >= 0 ? r.st : '生',
+        due: validDateStr(r.due) ? r.due : '',
+        reps: clampCount(r.reps),
+        streak: clampCount(r.streak)
+      };
+    });
+    var done = {};
+    var srcDone = (a.done && typeof a.done === 'object') ? a.done : {};
+    Object.keys(srcDone).forEach(function (k) {
+      if (/^\d{1,4}-\d{1,4}$/.test(k) && srcDone[k]) done[k] = true;
+    });
+    return {
+      id: a.id,
+      title: limitStr(a.title || '未命名文章', 200),
+      src: limitStr(a.src, 200),
+      cAt: validIso(a.cAt) ? a.cAt : new Date().toISOString(),
+      lastAt: validIso(a.lastAt) ? a.lastAt : undefined,
+      paras: paras,
+      prog: prog,
+      done: done
+    };
+  }
+  function sanitizeArts(list) {
+    var arts = [], dropped = 0, seen = {};
+    (Array.isArray(list) ? list : []).slice(0, 200).forEach(function (raw) {
+      var a = sanitizeArticle(raw);
+      if (!a || seen[a.id]) { dropped++; return; }
+      seen[a.id] = true;
+      arts.push(a);
+    });
+    return { arts: arts, dropped: dropped };
+  }
   function loadStore() {
     try {
       var raw = localStorage.getItem(AKEY);
       if (raw) {
         var o = JSON.parse(raw);
-        if (o && o.arts) return o;
+        if (o && Array.isArray(o.arts)) return { arts: sanitizeArts(o.arts).arts };
       }
     } catch (e) {}
     return { arts: [] };
@@ -316,7 +395,7 @@
       box.innerHTML = store.arts.map(function (a) {
         var s = artStats(a);
         var pct = s.total ? Math.round(s.ok / s.total * 100) : 0;
-        return '<div class="card art-card" data-aid="' + a.id + '">' +
+        return '<div class="card art-card" data-aid="' + esc(a.id) + '">' +
           '<h4>' + esc(a.title) + '</h4>' +
           '<div class="art-meta"><span>共 ' + s.total + ' 句</span><span>' + esc(a.src || '') + '</span></div>' +
           '<div class="art-bar"><i style="width:' + pct + '%"></i></div>' +
@@ -1233,17 +1312,21 @@
     renderList: renderList,
     renderHomeEntry: renderHomeEntry,
     dump: function () { return store.arts; },
+    /* 返回丢弃的不合规文章数 */
     load: function (arts) {
-      if (!arts || !arts.length) return;
-      store.arts = arts;
+      if (!arts || !arts.length) return 0;
+      var cleaned = sanitizeArts(arts);
+      store.arts = cleaned.arts;
       saveStore();
       renderList();
       renderHomeEntry();
+      return cleaned.dropped;
     },
     count: function () { return store.arts.length; },
     debug: { parsePdf: parsePdf, pdfPagesToParas: pdfPagesToParas,
              splitSentences: splitSentences, textToParas: textToParas,
-             buildArticle: buildArticle, remapProg: remapProg }
+             buildArticle: buildArticle, remapProg: remapProg,
+             sanitizeArticle: sanitizeArticle, sanitizeArts: sanitizeArts }
   };
 
   bind();

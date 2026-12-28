@@ -5,23 +5,49 @@ var GRAM = DATA.grammar;
 /* ---------- AI 提取的自定义词条 ---------- */
 var CUSTOM_KEY = 'bcz_custom_items_v1';
 var VOCAB_TYPES = ['单词', '词组', '习语', '搭配'];
-function sanitizeItem(it, sourceTitle){
+/* ---- 导入/存储数据清洗：备份文件可能被篡改，一律按不可信处理 ---- */
+var ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+function validId(id){ return typeof id === 'string' && ID_RE.test(id); }
+function limitStr(v, max){ return String(v == null ? '' : v).slice(0, max); }
+function clampCount(v){
+  var n = Math.floor(Number(v));
+  if (!isFinite(n) || n < 0) return 0;
+  return Math.min(n, 10000);
+}
+function validDateStr(v){
+  if (typeof v !== 'string') return false;
+  var m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return false;
+  var y = +m[1], mo = +m[2], d = +m[3];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  var dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+}
+function sanitizeStrList(list, maxItems, maxLen){
+  if (!Array.isArray(list)) return null;
+  var out = list.slice(0, maxItems).map(function(x){ return limitStr(x, maxLen); })
+    .filter(function(x){ return x.trim(); });
+  return out.length ? out : null;
+}
+/* strictId: 导入备份时 id 不合规直接丢弃该条；AI 提取无 id 时允许后续生成 */
+function sanitizeItem(it, sourceTitle, strictId){
   it = it || {};
-  var term = String(it.term || '').trim();
+  var term = limitStr(it.term, 200).trim();
   if (!term) return null;
+  if (strictId && it.id != null && !validId(it.id)) return null;
   return {
-    id: typeof it.id === 'string' && it.id ? it.id : null,
+    id: validId(it.id) ? it.id : null,
     term: term,
     type: VOCAB_TYPES.indexOf(it.type) >= 0 ? it.type : '单词',
-    ipa: String(it.ipa || '').trim() || '—',
-    cn: String(it.cn || ''),
-    en: String(it.en || ''),
-    ex: String(it.ex || ''),
-    cloze: String(it.cloze || it.ex || ''),
-    tc: String(it.tc || sourceTitle || 'AI 提取'),
-    tags: Array.isArray(it.tags) && it.tags.length ? it.tags.map(String) : ['AI 提取'],
-    accept: Array.isArray(it.accept) && it.accept.length ? it.accept.map(String) : [term],
-    note: String(it.note || '')
+    ipa: limitStr(it.ipa, 100).trim() || '—',
+    cn: limitStr(it.cn, 1000),
+    en: limitStr(it.en, 2000),
+    ex: limitStr(it.ex, 2000),
+    cloze: limitStr(it.cloze || it.ex, 2000),
+    tc: limitStr(it.tc || sourceTitle || 'AI 提取', 200),
+    tags: sanitizeStrList(it.tags, 20, 100) || ['AI 提取'],
+    accept: sanitizeStrList(it.accept, 20, 200) || [term],
+    note: limitStr(it.note, 2000)
   };
 }
 function loadCustom(){
@@ -48,7 +74,7 @@ function mergeCustomItems(list, sourceTitle, preserveId){
   ITEMS.forEach(function(it){ seen[it.term.toLowerCase()] = true; });
   var added = 0;
   (list || []).forEach(function(raw){
-    var it = sanitizeItem(raw, sourceTitle);
+    var it = sanitizeItem(raw, sourceTitle, preserveId);
     if (!it) return;
     var key = it.term.toLowerCase();
     if (seen[key]) return;
@@ -107,20 +133,52 @@ function fresh(){
   ITEMS.forEach(function(it){ items[it.id] = { st: '生', due: today(), reps: 0, last: null }; });
   return { v: 1, items: items, log: {}, streak: { last: null, days: 0 }, showIpa: true };
 }
+var ST_OK = ['生', '半熟', '熟'];
+/* 清洗进度对象（导入备份与本地存储共用）；返回 {state, dropped}，dropped 为丢弃的非法条目数 */
+function sanitizeProgress(o){
+  var dropped = 0;
+  var items = {};
+  var src = (o && typeof o.items === 'object' && o.items) || {};
+  Object.keys(src).forEach(function(id){
+    if (!validId(id)) { dropped++; return; }
+    var r = src[id] || {};
+    items[id] = {
+      st: ST_OK.indexOf(r.st) >= 0 ? r.st : '生',
+      due: validDateStr(r.due) ? r.due : today(),
+      reps: clampCount(r.reps),
+      streak: clampCount(r.streak),
+      last: validDateStr(r.last) ? r.last : null
+    };
+  });
+  ITEMS.forEach(function(it){
+    if (!items[it.id]) items[it.id] = { st: '生', due: today(), reps: 0, last: null };
+  });
+  var log = {};
+  var srcLog = (o && typeof o.log === 'object' && o.log) || {};
+  Object.keys(srcLog).forEach(function(k){
+    if (validDateStr(k)) log[k] = clampCount(srcLog[k]);
+  });
+  var srcStreak = (o && o.streak) || {};
+  return {
+    dropped: dropped,
+    state: {
+      v: 1,
+      items: items,
+      log: log,
+      streak: {
+        last: validDateStr(srcStreak.last) ? srcStreak.last : null,
+        days: clampCount(srcStreak.days)
+      },
+      showIpa: !o || typeof o.showIpa !== 'boolean' ? true : o.showIpa
+    }
+  };
+}
 function load(){
   try {
     var raw = localStorage.getItem(KEY);
     if (raw) {
       var o = JSON.parse(raw);
-      if (o && o.items) {
-        ITEMS.forEach(function(it){
-          if (!o.items[it.id]) o.items[it.id] = { st: '生', due: today(), reps: 0, last: null };
-        });
-        if (!o.log) o.log = {};
-        if (!o.streak) o.streak = { last: null, days: 0 };
-        if (typeof o.showIpa !== 'boolean') o.showIpa = true;
-        return o;
-      }
+      if (o && o.items) return sanitizeProgress(o).state;
     }
   } catch (e) {}
   return fresh();
@@ -152,7 +210,7 @@ function dueIds(){
 }
 function counts(){
   var c = { '生': 0, '半熟': 0, '熟': 0 };
-  ITEMS.forEach(function(it){ c[S.items[it.id].st]++; });
+  ITEMS.forEach(function(it){ var st = S.items[it.id].st; if (c[st] != null) c[st]++; });
   return c;
 }
 
@@ -327,8 +385,8 @@ function renderToday(){
   } else {
     box.innerHTML = due.slice(0, 6).map(function(id){
       var it = MAP[id], r = S.items[id];
-      return '<div class="queue-item" data-open="' + id + '">' +
-        '<span class="dot ' + ST_CLASS[r.st] + '"></span>' +
+      return '<div class="queue-item" data-open="' + esc(id) + '">' +
+        '<span class="dot ' + (ST_CLASS[r.st] || 'new') + '"></span>' +
         '<span class="qt">' + esc(it.term) + '</span>' +
         '<span class="tag">' + esc(it.type) + '</span></div>';
     }).join('');
@@ -369,9 +427,9 @@ function renderAll(){
   } else {
     box.innerHTML = list.map(function(it){
       var r = S.items[it.id];
-      return '<div class="list-item" data-id="' + it.id + '">' +
+      return '<div class="list-item" data-id="' + esc(it.id) + '">' +
         '<div class="list-head">' +
-          '<span class="dot ' + ST_CLASS[r.st] + '" style="margin-top:1px"></span>' +
+          '<span class="dot ' + (ST_CLASS[r.st] || 'new') + '" style="margin-top:1px"></span>' +
           '<span class="term" style="flex:1">' + esc(it.term) + ' <span class="ipa" style="font-weight:400;font-size:14px;color:var(--muted)">' + esc(it.ipa) + '</span>' +
             '<span class="cn">' + esc(it.cn) + '</span></span>' + speakBtn(it.term) +
         '</div>' +
@@ -379,7 +437,7 @@ function renderAll(){
           '<p><span class="k">英文</span>' + esc(it.en) + '</p>' +
           '<p><span class="k">例句</span>' + highlight(it.ex, it.term) + '</p>' +
           '<p><span class="k">备注</span>' + esc(it.note) + '</p>' +
-          '<p><span class="k">状态</span>' + r.st + ' · 下次 ' + r.due + ' · 已复习 ' + r.reps + ' 次</p>' +
+          '<p><span class="k">状态</span>' + esc(r.st) + ' · 下次 ' + esc(r.due) + ' · 已复习 ' + clampCount(r.reps) + ' 次</p>' +
         '</div></div>';
     }).join('');
   }
@@ -649,7 +707,7 @@ function renderDone(){
   }
   document.getElementById('sBody').innerHTML = body;
   window.DECOR_LAZY.hydrate(document.getElementById('sBody'));
-  document.getElementById('sFoot').innerHTML = '<div style="text-align:center;font-size:13px;color:var(--muted)">已连续打卡 ' + S.streak.days + ' 天</div>';
+  document.getElementById('sFoot').innerHTML = '<div style="text-align:center;font-size:13px;color:var(--muted)">已连续打卡 ' + clampCount(S.streak.days) + ' 天</div>';
   document.getElementById('btnDoneBack').addEventListener('click', closeSes);
   document.getElementById('btnDoneAgain').addEventListener('click', function(){
     var mode = ses.mode;
@@ -681,6 +739,8 @@ document.querySelectorAll('#tabbar button').forEach(function(b){
   b.addEventListener('click', function(){ switchTab(b.getAttribute('data-tab')); });
 });
 document.getElementById('btnStart').addEventListener('click', function(){ startSession('card'); });
+var btnGrammar = document.getElementById('btnGrammar');
+if (btnGrammar) btnGrammar.addEventListener('click', function(){ switchTab('grammar'); });
 document.getElementById('btnSpell').addEventListener('click', function(){ startSession('spell'); });
 document.getElementById('searchInput').addEventListener('input', function(e){
   curQuery = e.target.value.trim();
@@ -721,19 +781,25 @@ fileInput.addEventListener('change', function(){
     try {
       var o = JSON.parse(reader.result);
       var d = o.data || o;
-      if (!d.items) throw new Error('bad');
-      if (Array.isArray(o.custom)) mergeCustomItems(o.custom, null, true);
-      S = d;
-      ITEMS.forEach(function(it){
-        if (!S.items[it.id]) S.items[it.id] = { st: '生', due: today(), reps: 0, last: null };
-      });
-      if (!S.log) S.log = {};
-      if (!S.streak) S.streak = { last: null, days: 0 };
+      if (!d || !d.items || typeof d.items !== 'object') throw new Error('bad');
+      var dropped = 0;
+      if (Array.isArray(o.custom)) {
+        dropped += o.custom.filter(function(it){
+          return it && it.id != null && !validId(it.id);
+        }).length;
+        mergeCustomItems(o.custom, null, true);
+      }
+      var cleaned = sanitizeProgress(d);
+      dropped += cleaned.dropped;
+      S = cleaned.state;
       save();
       renderAllTabs();
-      if (Array.isArray(o.notes) && window.NOTES) window.NOTES.merge(o.notes);
-      if (o.arts && window.ART && o.arts.length) window.ART.load(o.arts);
-      toast('进度已导入');
+      if (Array.isArray(o.notes) && window.NOTES) {
+        var nm = window.NOTES.merge(o.notes);
+        if (nm && typeof nm.dropped === 'number') dropped += nm.dropped;
+      }
+      if (o.arts && window.ART && o.arts.length) dropped += window.ART.load(o.arts) || 0;
+      toast(dropped ? '进度已导入（' + dropped + ' 条不合规数据已丢弃）' : '进度已导入');
     } catch (e) { toast('文件格式不对，导入失败'); }
     fileInput.value = '';
   };
@@ -776,7 +842,7 @@ function renderAiVoiceOptions(provider, selected){
   if (!voice) return;
   var list = AI_VOICES[provider] || AI_VOICES.openai;
   voice.innerHTML = list.map(function(v){
-    return '<option value="' + v[0] + '">' + v[1] + '</option>';
+    return '<option value="' + esc(v[0]) + '">' + esc(v[1]) + '</option>';
   }).join('');
   voice.value = selected;
   if (voice.value !== selected) voice.value = list[0][0];

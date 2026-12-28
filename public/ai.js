@@ -767,7 +767,10 @@ window.DECOR_LAZY = (function () {
   }
   return {
     img: function (key, cls) {
-      return '<img class="' + (cls || '') + '" data-decor="' + key + '" alt="" style="visibility:hidden">';
+      /* key/cls 只允许字母数字连字符，防拼进 innerHTML 时注入 */
+      var k = String(key || '').replace(/[^A-Za-z0-9_-]/g, '');
+      var c = String(cls || '').replace(/[^A-Za-z0-9_ -]/g, '');
+      return '<img class="' + c + '" data-decor="' + k + '" alt="" style="visibility:hidden">';
     },
     hydrate: function (root) {
       var scope = root || document;
