@@ -134,13 +134,21 @@ function save(){
 /* ---------- 复习队列 ---------- */
 function dueIds(){
   var t = today();
-  return ITEMS.filter(function(it){ return S.items[it.id].due <= t; })
-    .sort(function(a, b){
-      var da = S.items[a.id].due, db = S.items[b.id].due;
-      if (da !== db) return da < db ? -1 : 1;
-      return a.idx - b.idx;
-    })
-    .map(function(it){ return it.id; });
+  var review = [], fresh = [];
+  ITEMS.forEach(function(it){
+    var r = S.items[it.id];
+    if (r.reps > 0) { if (r.due <= t) review.push(it); }
+    else fresh.push(it);
+  });
+  review.sort(function(a, b){
+    var da = S.items[a.id].due, db = S.items[b.id].due;
+    if (da !== db) return da < db ? -1 : 1;
+    return a.idx - b.idx;
+  });
+  fresh.sort(function(a, b){ return a.idx - b.idx; });
+  /* 复习优先；有到期复习时新词每轮最多 8 个，无复习时新词全上 */
+  var cap = review.length ? 8 : fresh.length;
+  return review.concat(fresh.slice(0, cap)).map(function(it){ return it.id; });
 }
 function counts(){
   var c = { '生': 0, '半熟': 0, '熟': 0 };

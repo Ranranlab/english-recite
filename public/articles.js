@@ -422,14 +422,28 @@
             var cls = r ? (r.st === '熟' ? ' st-ok' : (r.st === '半熟' ? ' st-half' : ' st-new')) : '';
             return '<span class="sent' + cls + '" data-p="' + p + '" data-s="' + sIdx + '">' +
               '<span class="idx">' + (p + 1) + '.' + (sIdx + 1) + '</span>' +
-              (window.NOTES ? window.NOTES.highlightHtml(t, cur.title) : esc(t)) + speakBtn(t) + '</span>';
+              (window.NOTES ? window.NOTES.highlightHtml(t, cur.title) : esc(t)) + speakBtn(t) + '</span>' +
+              '<span class="sent-ops" data-ops="' + p + '-' + sIdx + '" hidden>' +
+              '<button data-set="生">生</button><button data-set="半熟">半熟</button>' +
+              '<button data-set="熟">熟</button>' + speakBtn(t) + '</span>';
           }).join('') +
           '</div>';
       }).join('');
+      /* 防误触：点行只展开/收起操作区，点明确按钮才改掌握度 */
       body.querySelectorAll('[data-p]').forEach(function (el) {
         el.addEventListener('click', function () {
-          var p = +el.getAttribute('data-p'), sIdx = +el.getAttribute('data-s');
-          cycle(p, sIdx, el);
+          var ops = body.querySelector('[data-ops="' + el.getAttribute('data-p') + '-' + el.getAttribute('data-s') + '"]');
+          var wasHidden = ops.hidden;
+          body.querySelectorAll('.sent-ops').forEach(function (o) { o.hidden = true; });
+          ops.hidden = !wasHidden;
+        });
+      });
+      body.querySelectorAll('[data-ops] [data-set]').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var key = b.parentNode.getAttribute('data-ops').split('-');
+          var el = body.querySelector('[data-p="' + key[0] + '"][data-s="' + key[1] + '"]');
+          setSentSt(+key[0], +key[1], b.getAttribute('data-set'), el);
         });
       });
     }
@@ -443,7 +457,7 @@
     body.scrollTop = prevScroll;
     var due = dueCount(cur);
     document.getElementById('avStart').textContent = due > 0
-      ? '开始逐句背诵（' + Math.min(due, BATCH) + '/' + due + '）'
+      ? '开始逐句背诵（本轮 ' + buildQueue(cur).length + ' 句）'
       : '开始逐句背诵';
     /* 预合成前 5 句，后台串行、失败即停，不抢用户点击 */
     if (window.AI && window.AI.prefetch) {
@@ -457,11 +471,9 @@
 
   var ST = { '生': 'new', '半熟': 'half', '熟': 'ok' };
 
-  function cycle(p, sIdx, el) {
+  function setSentSt(p, sIdx, next, el) {
     var key = p + '-' + sIdx;
     var r = cur.prog[key];
-    var order = ['生', '半熟', '熟'];
-    var next = r ? order[(order.indexOf(r.st) + 1) % 3] : '半熟';
     var iv = intervalFor(r ? r.streak : 0, next);
     cur.prog[key] = { st: next, due: addDays(today(), iv.days), reps: (r ? r.reps : 0) + 1, streak: iv.streak };
     saveStore();
@@ -472,7 +484,7 @@
       '<span>半熟 ' + s.half + '</span><span>生 ' + s.nw + '</span>';
     var due = dueCount(cur);
     document.getElementById('avStart').textContent = due > 0
-      ? '开始逐句背诵（' + Math.min(due, BATCH) + '/' + due + '）'
+      ? '开始逐句背诵（本轮 ' + buildQueue(cur).length + ' 句）'
       : '开始逐句背诵';
   }
 
@@ -493,29 +505,37 @@
     });
     return n;
   }
+  /* 复习优先：到期复习句按 due 升序在前；新句在后，有复习时每轮最多 8 句，
+     无到期复习时新句可填满一轮。总上限 BATCH。 */
+  var NEW_PER_ROUND = 8;
   function buildQueue(a) {
-    var arr = [], t = today();
+    var review = [], fresh = [], t = today();
     a.paras.forEach(function (sents, p) {
       sents.forEach(function (_, s) {
         var k = p + '-' + s;
         var r = a.prog[k];
-        if (r && r.due && r.due > t) return;
-        arr.push({ p: p, s: s, k: k, due: r && r.due ? r.due : '0000-00-00' });
+        if (r && r.reps > 0) {
+          if (r.due && r.due <= t) review.push({ p: p, s: s, k: k, due: r.due });
+        } else {
+          fresh.push({ p: p, s: s, k: k, due: '' });
+        }
       });
     });
-    arr.sort(function (x, y) {
+    review.sort(function (x, y) {
       if (x.due !== y.due) return x.due < y.due ? -1 : 1;
       return (x.p - y.p) || (x.s - y.s);
     });
-    return arr;
+    var q = review.slice(0, BATCH);
+    var slots = BATCH - q.length;
+    var newCap = review.length ? Math.min(NEW_PER_ROUND, slots) : slots;
+    return q.concat(fresh.slice(0, Math.max(0, newCap)));
   }
 
   function startSes() {
     if (!cur) return;
     var q = buildQueue(cur);
     if (!q.length) { toast('这篇已经全部背熟了，可以换个时间再复习'); return; }
-    var batch = q.slice(0, BATCH);
-    ses = { a: cur, q: batch, i: 0, revealed: false, rest: q.length - batch.length,
+    ses = { a: cur, q: q, i: 0, revealed: false, rest: 0, requeue: {}, statByKey: {},
             stat: { '生': 0, '半熟': 0, '熟': 0 } };
     document.getElementById('artSes').classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -545,6 +565,15 @@
       var cz = clozeSentence(sent);
       ses.clozeBlanks = cz.blanks;
       maskHtml = cz.html;
+    } else if (mode === 'initial') {
+      maskHtml = initialMask(sent);
+    } else if (mode === 'next') {
+      if (item.s > 0) {
+        maskHtml = '<span class="prev-sent">' + esc(ses.a.paras[item.p][item.s - 1]) + '</span>' +
+          '<span class="next-arrow">↓ 接着背</span>' + maskSentence(sent, 3);
+      } else {
+        maskHtml = '<span class="prev-sent prev-none">段落开头</span>' + maskSentence(sent, show);
+      }
     } else if (mode === 'zh') {
       var hit = window.AI && window.AI.cached ? window.AI.cached(sent) : null;
       maskHtml = hit
@@ -555,7 +584,7 @@
     }
     document.getElementById('asBody').innerHTML =
       '<div class="face card fill">' +
-        '<div class="ptag">第 ' + (item.p + 1) + ' 段 · 第 ' + (item.s + 1) + ' 句 · ' + words + ' 词</div>' +
+         '<div class="ptag">第 ' + (item.p + 1) + ' 段 · 第 ' + (item.s + 1) + ' 句 · ' + words + ' 词' + (item.again ? ' · 再来一次' : '') + '</div>' +
         maskModesHtml(mode) +
         '<div class="mask-sent" id="maskBox">' + maskHtml + '</div>' +
         '<div class="ans-tools" id="maskTools">' + speakBtn(sent) + '</div>' +
@@ -604,7 +633,17 @@
       b.addEventListener('click', function () {
         var st = b.getAttribute('data-st');
         setProg(ses.a, item.k, st);
+        /* 完成页计数按唯一句、取最后一次判定，复现不重复计数 */
+        var prev = ses.statByKey[item.k];
+        if (prev) ses.stat[prev]--;
+        ses.statByKey[item.k] = st;
         ses.stat[st]++;
+        /* 答「生」当轮复现：插到当前位置 +4，同一句最多复现 2 次 */
+        if (st === '生' && (ses.requeue[item.k] || 0) < 2) {
+          ses.requeue[item.k] = (ses.requeue[item.k] || 0) + 1;
+          var at = Math.min(ses.i + 4, ses.q.length);
+          ses.q.splice(at, 0, { p: item.p, s: item.s, k: item.k, due: item.due, again: true });
+        }
         ses.i++;
         renderSes();
       });
@@ -652,11 +691,11 @@
 
 
   /* ---------- 背诵模式：露前几词 / 随机挖空 / 看中文回忆 ---------- */
-  var MASK_MODES = [['head', '露前几词'], ['cloze', '随机挖空'], ['zh', '看中文']];
+  var MASK_MODES = [['initial', '首字母'], ['head', '露前几词'], ['cloze', '随机挖空'], ['zh', '看中文'], ['next', '接下一句']];
   function maskMode() {
     try {
       var m = localStorage.getItem('bcz_mask_mode');
-      return (m === 'cloze' || m === 'zh') ? m : 'head';
+      return MASK_MODES.some(function (x) { return x[0] === m; }) ? m : 'head';
     } catch (e) { return 'head'; }
   }
   var STOP = { the:1, a:1, an:1, and:1, or:1, but:1, of:1, to:1, in:1, on:1, at:1,
@@ -709,6 +748,17 @@
     }).join(' ');
   }
 
+  /* 首字母档：每词露首字母 + 下划线，≤2 字母短词直接显示，保留尾标点 */
+  function initialMask(text) {
+    return text.split(/\s+/).map(function (w) {
+      var m = w.match(/^([^A-Za-z]*)([A-Za-z][A-Za-z'-]*)([^A-Za-z'-]*)$/);
+      if (!m || m[2].length <= 2) return esc(w);
+      var px = Math.max(14, Math.min(64, (m[2].length - 1) * 8));
+      return esc(m[1]) + '<span class="mk">' + esc(m[2].charAt(0)) +
+        '<i style="width:' + px + 'px"></i></span>' + esc(m[3]);
+    }).join(' ');
+  }
+
   function setProg(a, key, st) {
     var r = a.prog[key];
     var iv = intervalFor(r ? r.streak : 0, st);
@@ -741,8 +791,7 @@
       var a = ses.a;
       var q = buildQueue(a);
       if (!q.length) { closeSes(); return; }
-      var batch = q.slice(0, BATCH);
-      ses = { a: a, q: batch, i: 0, revealed: false, rest: q.length - batch.length,
+      ses = { a: a, q: q, i: 0, revealed: false, rest: 0, requeue: {}, statByKey: {},
               stat: { '生': 0, '半熟': 0, '熟': 0 } };
       renderSes();
     });

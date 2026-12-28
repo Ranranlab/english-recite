@@ -323,7 +323,14 @@ input.art-title-input:focus{outline:none;border-bottom-color:var(--accent)}
 .sent-full{font-family:var(--serif);font-size:20px;line-height:2;color:var(--ink)}
 .ans-tools{display:flex;justify-content:flex-end;margin-top:10px}
 .ptag{font-family:var(--sans);font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);margin-bottom:12px}
-.mask-modes{display:flex;gap:8px;margin:-2px 0 16px}
+.mask-modes{display:flex;flex-wrap:wrap;gap:8px;margin:-2px 0 16px}
+.prev-sent{display:block;font-size:19px;line-height:1.8;color:var(--muted);margin-bottom:10px}
+.prev-none{font-family:var(--sans);font-size:12px;letter-spacing:.14em;color:var(--faint)}
+.next-arrow{display:block;font-family:var(--sans);font-size:12px;letter-spacing:.1em;color:var(--accent);margin-bottom:8px}
+.sent-ops{display:flex;gap:8px;align-items:center;padding:8px 0 12px 12px;border-bottom:1px solid var(--line2)}
+.sent-ops[hidden]{display:none}
+.sent-ops button[data-set]{font-family:var(--sans);font-size:13px;color:var(--ink);background:none;border:1px solid var(--line);border-radius:999px;padding:5px 16px;cursor:pointer}
+.sent-ops button[data-set]:active{border-color:var(--accent);color:var(--accent)}
 .mask-modes button{font-family:var(--sans);font-size:12px;letter-spacing:.06em;color:var(--muted);
   background:none;border:1px solid var(--line);border-radius:999px;padding:5px 13px;cursor:pointer}
 .mask-modes button.on{color:var(--accent);border-color:var(--accent)}
