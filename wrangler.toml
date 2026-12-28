@@ -1,6 +1,9 @@
 name = "english-recite"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "public"
+routes = [
+  { pattern = "recite.perihelion.place", custom_domain = true }
+]
 
 [assets]
 directory = "./public"
