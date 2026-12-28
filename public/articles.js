@@ -1,0 +1,769 @@
+/* ============================================================
+   文章模块：导入 PDF / TXT / 粘贴文本 → 抠正文 → 清洗 → 分句 → 逐句背诵
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var AKEY = 'bcz_articles_v1';
+  var MAX_CHARS = 260000;
+  var MAX_SENTS = 1500;
+  var BATCH = 25;                 // 一轮最多背多少句
+  var IST = { '生': 1, '半熟': 3, '熟': 7 };
+
+  var store = loadStore();
+  var cur = null;                 // 当前打开的文章
+  var ses = null;                 // 逐句会话
+  var pending = null;             // 待导入的解析结果
+  var armedDel = false;
+
+  if (window.pdfjsLib) {
+    try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.js'; } catch (e) {}
+  }
+
+  /* ---------------- 存储 ---------------- */
+  function loadStore() {
+    try {
+      var raw = localStorage.getItem(AKEY);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && o.arts) return o;
+      }
+    } catch (e) {}
+    return { arts: [] };
+  }
+  function saveStore() {
+    try { localStorage.setItem(AKEY, JSON.stringify(store)); }
+    catch (e) { toast('文章太大存不下，删掉几篇不用的再试'); }
+  }
+  function newId() { return 'a' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100); }
+
+  /* ---------------- 文本清洗 ---------------- */
+  function isNoise(line) {
+    var t = line.trim();
+    if (!t) return true;
+    if (/^[\d\s.\-–—|/]+$/.test(t)) return true;                      // 页码 / 分隔线
+    if (/^(page|p\.)\s*\d+(\s*(of|\/)\s*\d+)?$/i.test(t)) return true;
+    if (/^(chapter|part|unit|section)\s+[\divxlc]+$/i.test(t)) return false;
+    if (/©|copyright|all rights reserved|www\.|https?:\/\//i.test(t) && t.length < 90) return true;
+    if (/^[\W_]+$/.test(t)) return true;                               // 纯符号
+    return false;
+  }
+
+  function median(nums) {
+    if (!nums.length) return 0;
+    var a = nums.slice().sort(function (x, y) { return x - y; });
+    var m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+
+  // pages: [ [line, line...], ... ]  →  [ '段落文本', ... ]
+  function pdfPagesToParas(pages) {
+    var drop = {};
+    if (pages.length >= 3) {
+      var cnt = {};
+      pages.forEach(function (ls) {
+        var seen = {};
+        ls.forEach(function (l) {
+          var k = l.trim();
+          if (!k || k.length > 90 || seen[k]) return;
+          seen[k] = 1;
+          cnt[k] = (cnt[k] || 0) + 1;
+        });
+      });
+      var thr = Math.max(2, Math.ceil(pages.length * 0.5));
+      Object.keys(cnt).forEach(function (k) { if (cnt[k] >= thr) drop[k] = 1; });
+    }
+
+    var lines = [];
+    pages.forEach(function (ls) {
+      ls.forEach(function (l) {
+        var t = l.trim();
+        if (!t) return;
+        if (drop[t]) return;
+        if (isNoise(t)) return;
+        lines.push(t);
+      });
+    });
+
+    // 行尾连字符断词：下一行小写开头才合并，避免误拼复合词
+    var logical = [];
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i];
+      var nl = lines[i + 1] || '';
+      if (/[A-Za-z]-$/.test(l) && /^[a-z]/.test(nl)) {
+        logical.push(l.slice(0, -1) + nl);
+        i++;
+      } else {
+        logical.push(l);
+      }
+    }
+
+    var med = median(logical.map(function (l) { return l.length; }));
+    var paras = [], buf = '';
+    logical.forEach(function (l) {
+      if (buf) buf += ' ' + l;
+      else buf = l;
+      var short = med > 0 && l.length < med * 0.78;
+      var ended = /[.!?]["'\u201d\u2019)\]]?$/.test(l);
+      if (short && ended) {
+        paras.push(tidy(buf));
+        buf = '';
+      }
+    });
+    if (buf.trim()) paras.push(tidy(buf));
+    return paras.filter(function (p) { return p.length > 1; });
+  }
+
+  function tidy(s) {
+    return s.replace(/\s+/g, ' ')
+      .replace(/\s+([,.;:!?])/g, '$1')
+      .replace(/([(\[])\s+/g, '$1')
+      .replace(/\s+([)\]])/g, '$1')
+      .trim();
+  }
+
+  // 纯文本 → 段落
+  function textToParas(text) {
+    text = text.replace(/\r\n?/g, '\n');
+    text = text.replace(/^\s{0,3}#{1,6}\s+/gm, '');        // markdown 标题
+    text = text.replace(/\*\*|__|`{1,3}/g, '');
+    text = text.replace(/^\s*>\s?/gm, '');
+    text = text.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+    text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+    text = text.replace(/^\s*[-*+]\s+/gm, '');
+    var chunks = text.split(/\n{2,}/);
+    var out = [];
+    chunks.forEach(function (c) {
+      var t = tidy(c.replace(/\n/g, ' '));
+      if (t.length > 1) out.push(t);
+    });
+    if (!out.length) {
+      var t2 = tidy(text.replace(/\n/g, ' '));
+      if (t2) out.push(t2);
+    }
+    return out;
+  }
+
+  /* ---------------- 英文分句 ---------------- */
+  var ABBR = /(?:^|[\s"'\u201c\u201d\u2018\u2019(\[])(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc|cf|al|Fig|No|Inc|Ltd|Co|Gen|Sen|Rep|Gov|Capt|Lt|Col|Sgt|Rev|Hon|Pres|Ph\.D|a\.m|p\.m|e\.g|i\.e|U\.S|U\.K)\.$/i;
+
+  function splitSentences(text) {
+    var t = String(text).replace(/\s+/g, ' ').trim();
+    if (!t) return [];
+    var out = [], buf = '', i = 0, n = t.length;
+    while (i < n) {
+      var c = t.charAt(i);
+      buf += c;
+      if (c === '.' || c === '!' || c === '?') {
+        var j = i + 1;
+        while (j < n && /["'”’)\]]/.test(t.charAt(j))) { buf += t.charAt(j); j++; }
+        i = j - 1;
+        var rest = t.slice(j);
+        var nextOk = /^\s+["“'‘(\[]?[A-Z0-9]/.test(rest);
+        if (!nextOk) { i++; continue; }
+        var b = buf.trim();
+        if (c === '.') {
+          if (ABBR.test(b)) { i++; continue; }
+          if (/(?:^|\s)[A-Z]\.$/.test(b) && !/[.!?]\s+[A-Z]/.test(b)) { i++; continue; }
+          if (/\b\d+\.$/.test(b)) { i++; continue; }
+        }
+        out.push(b);
+        buf = '';
+        var k = j;
+        while (k < n && /\s/.test(t.charAt(k))) k++;
+        i = k;
+        continue;
+      }
+      i++;
+    }
+    if (buf.trim()) out.push(buf.trim());
+
+    var merged = [];
+    out.forEach(function (s) {
+      var prev = merged.length ? merged[merged.length - 1] : null;
+      var prevEnded = prev && /[.!?]["'\u201d\u2019)\]]?$/.test(prev);
+      var tiny = s.length <= 3 || /^[A-Za-z]\.$/.test(s);
+      if (prev && (tiny || (!prevEnded && s.length < 34 && !/^[A-Z]/.test(s)))) {
+        merged[merged.length - 1] = prev + ' ' + s;
+      } else {
+        merged.push(s);
+      }
+    });
+    return merged.filter(function (s) { return /[A-Za-z\u4e00-\u9fa5]/.test(s); });
+  }
+
+  /* ---------------- PDF 解析 ---------------- */
+  function linesFromItems(items) {
+    var lines = [], cur = '', lastY = null, prevEndX = null;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it || typeof it.str !== 'string') continue;
+      if (!it.str) continue;
+      var tr = it.transform || [10, 0, 0, 10, 0, 0];
+      var y = tr[5], x = tr[4], h = Math.abs(tr[3]) || 10;
+      if (lastY !== null && Math.abs(y - lastY) > h * 0.55) {
+        if (cur.trim()) lines.push(cur);
+        cur = '';
+        prevEndX = null;
+      }
+      if (cur && prevEndX !== null && (x - prevEndX) > h * 0.2 &&
+          !/\s$/.test(cur) && !/^\s/.test(it.str)) {
+        cur += ' ';
+      }
+      cur += it.str;
+      if (typeof it.width === 'number') prevEndX = x + it.width;
+      lastY = y;
+    }
+    if (cur.trim()) lines.push(cur);
+    return lines;
+  }
+
+  function parsePdf(file, onStep) {
+    return new Promise(function (resolve, reject) {
+      if (!window.pdfjsLib) { reject(new Error('PDF 解析库没加载好，刷新页面再试')); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var task = window.pdfjsLib.getDocument({ data: new Uint8Array(fr.result) });
+        task.promise.then(function (pdf) {
+          var pages = [], i = 1;
+          function next() {
+            if (i > pdf.numPages) { resolve(pages); return; }
+            onStep(i, pdf.numPages);
+            pdf.getPage(i).then(function (page) {
+              page.getTextContent().then(function (tc) {
+                pages.push(linesFromItems(tc.items));
+                i++;
+                setTimeout(next, 0);
+              }).catch(reject);
+            }).catch(reject);
+          }
+          next();
+        }).catch(function (e) {
+          reject(new Error('这个 PDF 打不开：' + (e && e.message ? e.message : '格式异常')));
+        });
+      };
+      fr.onerror = function () { reject(new Error('文件读取失败')); };
+      fr.readAsArrayBuffer(file);
+    });
+  }
+
+  function readTextFile(file) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result || '')); };
+      fr.onerror = function () { reject(new Error('文件读取失败')); };
+      fr.readAsText(file);
+    });
+  }
+
+  /* ---------------- 组装文章 ---------------- */
+  function buildArticle(title, src, paras) {
+    var P = [], count = 0;
+    paras.forEach(function (t) {
+      var sents = splitSentences(t);
+      if (!sents.length) return;
+      if (count + sents.length > MAX_SENTS) {
+        sents = sents.slice(0, Math.max(0, MAX_SENTS - count));
+      }
+      if (!sents.length) return;
+      P.push(sents);
+      count += sents.length;
+    });
+    if (!count) return null;
+    return { id: newId(), title: title, src: src, cAt: new Date().toISOString(), paras: P, prog: {}, done: {} };
+  }
+
+  function artStats(a) {
+    var total = 0, ok = 0, half = 0, nw = 0;
+    a.paras.forEach(function (sents, p) {
+      sents.forEach(function (_, s) {
+        total++;
+        var r = a.prog[p + '-' + s];
+        if (r && r.st === '熟') ok++;
+        else if (r && r.st === '半熟') half++;
+        else nw++;
+      });
+    });
+    return { total: total, ok: ok, half: half, nw: nw };
+  }
+
+  function recOf(a, key) {
+    var r = a.prog[key];
+    if (!r) return { st: '生', due: '', reps: 0 };
+    return r;
+  }
+
+  /* ---------------- 列表 ---------------- */
+  function renderList() {
+    var box = document.getElementById('artList');
+    if (!store.arts.length) {
+      box.innerHTML = '<div class="card empty"><b>还没有导入文章</b>' +
+        '点右上角「＋ 导入」，把 PDF 拖进来或直接粘贴正文，' +
+        '我会抠掉页眉页脚、把断行接回去，再按句拆好。</div>';
+    } else {
+      box.innerHTML = store.arts.map(function (a) {
+        var s = artStats(a);
+        var pct = s.total ? Math.round(s.ok / s.total * 100) : 0;
+        return '<div class="card art-card" data-aid="' + a.id + '">' +
+          '<h4>' + esc(a.title) + '</h4>' +
+          '<div class="art-meta"><span>共 ' + s.total + ' 句</span><span>' + esc(a.src || '') + '</span></div>' +
+          '<div class="art-bar"><i style="width:' + pct + '%"></i></div>' +
+          '<div class="art-progress"><span>已熟 ' + s.ok + ' · 半熟 ' + s.half + ' · 生 ' + s.nw + '</span><span>' + pct + '%</span></div>' +
+          '</div>';
+      }).join('');
+      box.querySelectorAll('[data-aid]').forEach(function (el) {
+        el.addEventListener('click', function () { openArticle(el.getAttribute('data-aid')); });
+      });
+    }
+    var all = artStatsAll();
+    document.getElementById('artFoot').textContent = store.arts.length
+      ? '共 ' + store.arts.length + ' 篇 · ' + all.total + ' 句 · 文件与进度都存在本机'
+      : '支持文字版 PDF、TXT、Markdown 和直接粘贴';
+    updateMe();
+  }
+
+  function artStatsAll() {
+    var t = 0, ok = 0;
+    store.arts.forEach(function (a) { var s = artStats(a); t += s.total; ok += s.ok; });
+    return { total: t, ok: ok };
+  }
+
+  function updateMe() {
+    var el = document.getElementById('mArts');
+    if (el) el.textContent = store.arts.length + ' 篇';
+  }
+
+  function renderHomeEntry() {
+    var box = document.getElementById('homeArt');
+    if (!box) return;
+    if (!store.arts.length) {
+      box.innerHTML = '<div class="card art-card" id="homeArtGo" style="margin-top:12px">' +
+        '<h4>导入一篇文章开始背</h4>' +
+        '<div class="art-meta" style="margin-bottom:0"><span>PDF / TXT / 粘贴正文</span><span>自动抠正文 · 按句拆好</span></div>' +
+        '</div>';
+      var go = document.getElementById('homeArtGo');
+      if (go) go.addEventListener('click', function () { openImport(); });
+      return;
+    }
+    var a = store.arts[0];
+    var s = artStats(a);
+    var pct = s.total ? Math.round(s.ok / s.total * 100) : 0;
+    box.innerHTML = '<div class="card art-card" id="homeArtGo" style="margin-top:12px">' +
+      '<h4>' + esc(a.title) + '</h4>' +
+      '<div class="art-meta"><span>' + s.total + ' 句</span><span>已熟 ' + s.ok + '</span><span>待背 ' + (s.nw + s.half) + '</span></div>' +
+      '<div class="art-bar"><i style="width:' + pct + '%"></i></div>' +
+      '</div>';
+    var go2 = document.getElementById('homeArtGo');
+    if (go2) go2.addEventListener('click', function () { openArticle(a.id); });
+  }
+
+  /* ---------------- 文章详情 ---------------- */
+  var avMode = 'read';
+  function openArticle(id) {
+    cur = store.arts.filter(function (a) { return a.id === id; })[0];
+    if (!cur) return;
+    armedDel = false;
+    document.getElementById('avTitle').textContent = cur.title;
+    document.getElementById('avMore').textContent = '⋯';
+    document.getElementById('articleView').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderAv();
+  }
+  function closeArticle() {
+    document.getElementById('articleView').classList.remove('open');
+    document.body.style.overflow = '';
+    cur = null;
+    renderList();
+    renderHomeEntry();
+  }
+  function renderAv() {
+    if (!cur) return;
+    document.querySelectorAll('.av-tabs button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-avmode') === avMode);
+    });
+    var body = document.getElementById('avBody');
+    var s = artStats(cur);
+    var head = '<div class="art-meta" style="margin-bottom:14px">' +
+      '<span>共 ' + s.total + ' 句</span><span>已熟 ' + s.ok + '</span>' +
+      '<span>半熟 ' + s.half + '</span><span>生 ' + s.nw + '</span></div>';
+
+    if (avMode === 'read') {
+      body.innerHTML = head + cur.paras.map(function (sents, p) {
+        var txt = sents.join(' ');
+        return '<div class="para">' +
+          '<div class="para-h">第 ' + (p + 1) + ' 段 ' + speakBtn(txt) + '</div>' +
+          '<p style="font-size:15.5px;line-height:1.95;margin:0">' + esc(txt) + '</p>' +
+          '</div>';
+      }).join('');
+    } else {
+      body.innerHTML = head + cur.paras.map(function (sents, p) {
+        return '<div class="para">' +
+          '<div class="para-h">第 ' + (p + 1) + ' 段</div>' +
+          sents.map(function (t, sIdx) {
+            var r = cur.prog[p + '-' + sIdx];
+            var cls = r ? (r.st === '熟' ? ' st-ok' : (r.st === '半熟' ? ' st-half' : ' st-new')) : '';
+            return '<span class="sent' + cls + '" data-p="' + p + '" data-s="' + sIdx + '">' +
+              '<span class="idx">' + (p + 1) + '.' + (sIdx + 1) + '</span>' + esc(t) + '</span>';
+          }).join('') +
+          '</div>';
+      }).join('');
+      body.querySelectorAll('[data-p]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var p = +el.getAttribute('data-p'), sIdx = +el.getAttribute('data-s');
+          cycle(p, sIdx, el);
+        });
+      });
+    }
+    // 朗读按钮
+    body.querySelectorAll('[data-say]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        speak(b.getAttribute('data-say'), 0.9);
+      });
+    });
+    body.scrollTop = 0;
+    var due = dueCount(cur);
+    document.getElementById('avStart').textContent = due > 0
+      ? '开始逐句背诵（' + Math.min(due, BATCH) + '/' + due + '）'
+      : '开始逐句背诵';
+  }
+
+  var ST = { '生': 'new', '半熟': 'half', '熟': 'ok' };
+
+  function cycle(p, sIdx, el) {
+    var key = p + '-' + sIdx;
+    var r = cur.prog[key];
+    var order = ['生', '半熟', '熟'];
+    var next = r ? order[(order.indexOf(r.st) + 1) % 3] : '半熟';
+    cur.prog[key] = { st: next, due: addDays(today(), IST[next]), reps: (r ? r.reps : 0) + 1 };
+    saveStore();
+    el.className = 'sent ' + (next === '熟' ? 'st-ok' : (next === '半熟' ? 'st-half' : 'st-new'));
+    var s = artStats(cur);
+    var meta = document.querySelector('#avBody .art-meta');
+    if (meta) meta.innerHTML = '<span>共 ' + s.total + ' 句</span><span>已熟 ' + s.ok + '</span>' +
+      '<span>半熟 ' + s.half + '</span><span>生 ' + s.nw + '</span>';
+    var due = dueCount(cur);
+    document.getElementById('avStart').textContent = due > 0
+      ? '开始逐句背诵（' + Math.min(due, BATCH) + '/' + due + '）'
+      : '开始逐句背诵';
+  }
+
+  function speakBtn(text) {
+    if (!HAS_TTS) return '';
+    var t = String(text).replace(/"/g, '').slice(0, 600);
+    return '<button class="speak" data-say="' + esc(t) + '" aria-label="朗读">' + SPEAK_SVG + '</button>';
+  }
+
+  /* ---------------- 逐句会话 ---------------- */
+  function dueCount(a) {
+    var n = 0, t = today();
+    a.paras.forEach(function (sents, p) {
+      sents.forEach(function (_, s) {
+        var r = a.prog[p + '-' + s];
+        if (!r || !r.due || r.due <= t) n++;
+      });
+    });
+    return n;
+  }
+  function buildQueue(a) {
+    var arr = [], t = today();
+    a.paras.forEach(function (sents, p) {
+      sents.forEach(function (_, s) {
+        var k = p + '-' + s;
+        var r = a.prog[k];
+        if (r && r.due && r.due > t) return;
+        arr.push({ p: p, s: s, k: k, due: r && r.due ? r.due : '0000-00-00' });
+      });
+    });
+    arr.sort(function (x, y) {
+      if (x.due !== y.due) return x.due < y.due ? -1 : 1;
+      return (x.p - y.p) || (x.s - y.s);
+    });
+    return arr;
+  }
+
+  function startSes() {
+    if (!cur) return;
+    var q = buildQueue(cur);
+    if (!q.length) { toast('这篇已经全部背熟了，可以换个时间再复习'); return; }
+    var batch = q.slice(0, BATCH);
+    ses = { a: cur, q: batch, i: 0, revealed: false, rest: q.length - batch.length,
+            stat: { '生': 0, '半熟': 0, '熟': 0 } };
+    document.getElementById('artSes').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderSes();
+  }
+  function closeSes() {
+    document.getElementById('artSes').classList.remove('open');
+    document.body.style.overflow = cur ? 'hidden' : '';
+    ses = null;
+    if (cur) { renderAv(); }
+    renderList();
+    renderHomeEntry();
+  }
+
+  function renderSes() {
+    if (ses.i >= ses.q.length) { renderDone(); return; }
+    var item = ses.q[ses.i];
+    var sent = ses.a.paras[item.p][item.s];
+    document.getElementById('asProgress').style.width = (ses.i / ses.q.length * 100) + '%';
+    document.getElementById('asCount').textContent = (ses.i + 1) + '/' + ses.q.length;
+    var words = sent.split(/\s+/).length;
+    var show = words <= 4 ? 1 : (words <= 10 ? 2 : 3);
+    document.getElementById('asBody').innerHTML =
+      '<div class="face card fill">' +
+        '<div class="ptag">第 ' + (item.p + 1) + ' 段 · 第 ' + (item.s + 1) + ' 句 · ' + words + ' 词</div>' +
+        '<div class="mask-sent" id="maskBox">' + maskSentence(sent, show) + '</div>' +
+        '<div id="asAnswer"></div>' +
+      '</div>';
+    document.getElementById('asFoot').innerHTML =
+      '<button class="btn btn-primary reveal-btn" id="asReveal">看全句</button>' +
+      '<div class="grade" id="asGrade">' +
+        '<button class="g1" data-st="生"><b>生</b><small>明天</small></button>' +
+        '<button class="g2" data-st="半熟"><b>半熟</b><small>3 天后</small></button>' +
+        '<button class="g3" data-st="熟"><b>熟</b><small>7 天后</small></button>' +
+      '</div>';
+    document.getElementById('asReveal').addEventListener('click', function () {
+      ses.revealed = true;
+      document.getElementById('maskBox').style.display = 'none';
+      document.getElementById('asAnswer').innerHTML =
+        '<div class="answer"><div class="sent-full">' + esc(sent) + '</div>' +
+        '<div style="margin-top:12px">' + speakBtn(sent) + '</div></div>';
+      document.getElementById('asReveal').style.display = 'none';
+      document.getElementById('asGrade').classList.add('show');
+      var sp = document.querySelectorAll('#asAnswer [data-say]');
+      sp.forEach(function (b) {
+        b.addEventListener('click', function () { speak(b.getAttribute('data-say'), 0.9); });
+      });
+    });
+    document.querySelectorAll('#asGrade [data-st]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var st = b.getAttribute('data-st');
+        setProg(ses.a, item.k, st);
+        ses.stat[st]++;
+        ses.i++;
+        renderSes();
+      });
+    });
+  }
+
+  function maskSentence(text, show) {
+    return text.split(/\s+/).map(function (w, i) {
+      if (i < show) return esc(w);
+      var n = w.replace(/[^A-Za-z0-9'-]/g, '').length;
+      var px = Math.max(10, Math.min(46, n * 7 + 8));
+      return '<span class="mk" style="width:' + px + 'px"></span>';
+    }).join(' ');
+  }
+
+  function setProg(a, key, st) {
+    var r = a.prog[key];
+    a.prog[key] = { st: st, due: addDays(today(), IST[st]), reps: (r ? r.reps : 0) + 1 };
+    saveStore();
+  }
+
+  function renderDone() {
+    var s = ses.stat;
+    var rest = dueCount(ses.a);
+    document.getElementById('asProgress').style.width = '100%';
+    document.getElementById('asBody').innerHTML =
+      '<div class="done">' +
+        '<div class="badge-ok">' + CHECK_SVG + '</div>' +
+        '<h2>这一轮背完了</h2>' +
+        '<p>本篇共 ' + artStats(ses.a).total + ' 句' + (rest ? '，还有 ' + rest + ' 句到期' : '，全部过关') + '</p>' +
+        '<div class="nums">' +
+          '<div><b style="color:var(--red)">' + s['生'] + '</b><span>生</span></div>' +
+          '<div><b style="color:var(--amber)">' + s['半熟'] + '</b><span>半熟</span></div>' +
+          '<div><b style="color:var(--primary)">' + s['熟'] + '</b><span>熟</span></div>' +
+        '</div>' +
+        '<div class="acts">' +
+          '<button class="btn btn-ghost" id="asDoneBack" style="flex:1">返回目录</button>' +
+          '<button class="btn btn-primary" id="asDoneNext" style="flex:1">' + (rest ? '继续背 ' + Math.min(rest, BATCH) + ' 句' : '再刷一遍') + '</button>' +
+        '</div>' +
+      '</div>';
+    document.getElementById('asFoot').innerHTML = '';
+    document.getElementById('asDoneBack').addEventListener('click', closeSes);
+    document.getElementById('asDoneNext').addEventListener('click', function () {
+      var a = ses.a;
+      var q = buildQueue(a);
+      if (!q.length) { closeSes(); return; }
+      var batch = q.slice(0, BATCH);
+      ses = { a: a, q: batch, i: 0, revealed: false, rest: q.length - batch.length,
+              stat: { '生': 0, '半熟': 0, '熟': 0 } };
+      renderSes();
+    });
+  }
+
+  /* ---------------- 导入面板 ---------------- */
+  function openImport() {
+    pending = null;
+    document.getElementById('pasteBox').value = '';
+    document.getElementById('prevBox').style.display = 'none';
+    document.getElementById('impProgress').textContent = '';
+    document.getElementById('impConfirm').textContent = '读取';
+    document.getElementById('impConfirm').disabled = false;
+    document.getElementById('importSheet').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeImport() {
+    document.getElementById('importSheet').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  var fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.className = 'art-file-input';
+  fileInput.accept = '.pdf,.txt,.md,text/plain,application/pdf';
+  fileInput.style.display = 'none';
+  document.body.appendChild(fileInput);
+
+  function onProgress(msg) {
+    document.getElementById('impProgress').textContent = msg;
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) { onProgress('文件超过 20MB，先拆分一下'); return; }
+    var isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+    onProgress(isPdf ? '正在读取 PDF…' : '正在读取文本…');
+    var job = isPdf
+      ? parsePdf(file, function (i, n) { onProgress('正在解析第 ' + i + '/' + n + ' 页…'); })
+        .then(function (pages) { return pdfPagesToParas(pages); })
+      : readTextFile(file).then(function (txt) {
+          if (txt.length > MAX_CHARS) txt = txt.slice(0, MAX_CHARS);
+          return textToParas(txt);
+        });
+    job.then(function (paras) {
+      buildPreview(paras, isPdf ? 'PDF · ' + file.name : '文本 · ' + file.name);
+    }).catch(function (e) {
+      onProgress(e && e.message ? e.message : '解析失败');
+    });
+  }
+
+  function buildPreview(paras, srcLabel) {
+    var title = guessTitle(paras, srcLabel);
+    // 第一行若明显是标题（短、无句末标点），从正文里摘掉，避免标题占一整句
+    if (paras.length > 1) {
+      var first = paras[0] || '';
+      var looksTitle = first.length < 90 && first.split(/\s+/).length < 14 && !/[.!?]$/.test(first);
+      if (looksTitle && first.replace(/[.:]$/, '') === title) paras = paras.slice(1);
+    }
+    var art = buildArticle(title, srcLabel, paras);
+    if (!art) { onProgress('没找到可背的句子，可能这页是图片或排版异常'); return; }
+    pending = art;
+    onProgress('');
+    document.getElementById('prevBox').style.display = 'block';
+    document.getElementById('artTitleInput').value = art.title;
+    var total = artStats(art).total;
+    document.getElementById('prevBody').innerHTML =
+      '<div style="margin-bottom:6px"><span class="k">识别结果</span>' + art.paras.length + ' 段 · ' + total + ' 句</div>' +
+      '<div style="margin-bottom:6px"><span class="k">开头</span></div>' +
+      '<div>' + esc(art.paras.slice(0, 2).map(function (s) { return s.join(' '); }).join(' ')).slice(0, 320) + '…</div>';
+    document.getElementById('impConfirm').textContent = '导入这篇';
+    var s = document.getElementById('impConfirm');
+    s.disabled = false;
+  }
+
+  function guessTitle(paras, srcLabel) {
+    var first = paras[0] || '';
+    if (first && first.length < 90 && first.split(/\s+/).length < 14) return first.replace(/[.:]$/, '');
+    return (srcLabel || '未命名文章').replace(/^\S+\s·\s/, '').replace(/\.(pdf|txt|md)$/i, '');
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  function bind() {
+    document.getElementById('btnImportArt').addEventListener('click', openImport);
+    document.getElementById('impCancel').addEventListener('click', function () {
+      if (pending) { pending = null; document.getElementById('prevBox').style.display = 'none';
+        document.getElementById('impConfirm').textContent = '读取'; return; }
+      closeImport();
+    });
+    var dz = document.getElementById('dropZone');
+    dz.addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', function () {
+      var f = fileInput.files && fileInput.files[0];
+      handleFile(f);
+      fileInput.value = '';
+    });
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add('hot'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.remove('hot'); });
+    });
+    dz.addEventListener('drop', function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) handleFile(f);
+    });
+    document.getElementById('impConfirm').addEventListener('click', function () {
+      if (!pending) {
+        var txt = document.getElementById('pasteBox').value.trim();
+        if (!txt) { onProgress('先选个文件，或者把正文粘贴进来'); return; }
+        if (txt.length > MAX_CHARS) { onProgress('文本太长，先截到 25 万字符以内'); return; }
+        onProgress('正在清理并分句…');
+        setTimeout(function () {
+          buildPreview(textToParas(txt), '粘贴 · ' + today());
+        }, 30);
+        return;
+      }
+      pending.title = (document.getElementById('artTitleInput').value || pending.title).trim() || '未命名文章';
+      store.arts.unshift(pending);
+      saveStore();
+      var id = pending.id;
+      pending = null;
+      closeImport();
+      toast('已导入，正在打开');
+      openArticle(id);
+      renderList();
+      renderHomeEntry();
+    });
+    document.getElementById('avBack').addEventListener('click', closeArticle);
+    document.getElementById('avStart').addEventListener('click', startSes);
+    document.getElementById('asClose').addEventListener('click', closeSes);
+    document.querySelectorAll('.av-tabs button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        avMode = b.getAttribute('data-avmode');
+        renderAv();
+      });
+    });
+    document.getElementById('avMore').addEventListener('click', function () {
+      if (!cur) return;
+      var btn = this;
+      if (!armedDel) {
+        armedDel = true;
+        btn.textContent = '删除?';
+        setTimeout(function () { armedDel = false; btn.textContent = '⋯'; }, 3500);
+        return;
+      }
+      armedDel = false;
+      var id = cur.id;
+      store.arts = store.arts.filter(function (a) { return a.id !== id; });
+      saveStore();
+      btn.textContent = '⋯';
+      closeArticle();
+      toast('已删除这篇文章');
+    });
+  }
+
+  /* ---------------- 对外 ---------------- */
+  window.ART = {
+    renderList: renderList,
+    renderHomeEntry: renderHomeEntry,
+    dump: function () { return store.arts; },
+    load: function (arts) {
+      if (!arts || !arts.length) return;
+      store.arts = arts;
+      saveStore();
+      renderList();
+      renderHomeEntry();
+    },
+    count: function () { return store.arts.length; },
+    debug: { parsePdf: parsePdf, pdfPagesToParas: pdfPagesToParas,
+             splitSentences: splitSentences, textToParas: textToParas,
+             buildArticle: buildArticle }
+  };
+
+  bind();
+  renderList();
+  renderHomeEntry();
+})();
