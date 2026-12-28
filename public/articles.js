@@ -373,7 +373,7 @@
   }
 
   /* ---------------- 文章详情 ---------------- */
-  var avMode = 'read';
+  var avMode = 'list';
   function openArticle(id) {
     cur = store.arts.filter(function (a) { return a.id === id; })[0];
     if (!cur) return;
