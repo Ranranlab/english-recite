@@ -323,6 +323,14 @@ input.art-title-input:focus{outline:none;border-bottom-color:var(--accent)}
 .sent-full{font-family:var(--serif);font-size:20px;line-height:2;color:var(--ink)}
 .ans-tools{display:flex;justify-content:flex-end;margin-top:10px}
 .ptag{font-family:var(--sans);font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);margin-bottom:12px}
+.mask-modes{display:flex;gap:8px;margin:-2px 0 16px}
+.mask-modes button{font-family:var(--sans);font-size:12px;letter-spacing:.06em;color:var(--muted);
+  background:none;border:1px solid var(--line);border-radius:999px;padding:5px 13px;cursor:pointer}
+.mask-modes button.on{color:var(--accent);border-color:var(--accent)}
+.cloze-blank{display:inline-block;height:.9em;border-bottom:1.5px solid #C9BFA6;vertical-align:baseline;margin:0 1px}
+mark.cloze-hl{background:#F3E3B8;color:inherit;border-radius:3px;padding:0 2px}
+.mask-zh{font-size:21px;line-height:1.9}
+.mask-zh-hint{font-family:var(--sans);font-size:14px;line-height:1.9;color:var(--muted)}
 
 /* ---------- 底部导航 ---------- */
 #tabbar{position:fixed;bottom:0;left:0;right:0;max-width:620px;margin:0 auto;z-index:30;
@@ -780,8 +788,6 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
 <script src="./vendor/pdf.min.js"></script>
 <script src="./ai.js"></script>
 <script src="./notes.js"></script>
-<script src="./bunny-art.js"></script>
-<script src="./decor-art.js"></script>
 <script src="./app.js"></script>
 <script src="./articles.js"></script>
 </body>

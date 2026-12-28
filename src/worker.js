@@ -193,12 +193,55 @@ function normalize(task, data) {
   throw new Error('bad shape');
 }
 
-async function handleAi(request, env) {
-  if (!env.DEEPSEEK_API_KEY || !env.ACCESS_CODE) {
-    return jsonResponse({ error: 'AI 未配置' }, 503);
+
+/* ---------- 访问码限流 ----------
+   按 CF-Connecting-IP 计数：10 分钟内访问码错误达 5 次，锁定 10 分钟，
+   期间错误请求直接 429；正确访问码不受影响、不计数。
+   注意：Map 是 isolate 级内存，非全局强一致（多 isolate 各算各的），
+   配合长随机访问码足够挡住在线猜测；更强的限流可在 Cloudflare
+   控制台另配 Rate Limiting 规则。 */
+var RATE_WINDOW_MS = 10 * 60 * 1000;
+var RATE_MAX_FAILS = 5;
+var rateMap = new Map();   // ip -> { fails: [ts...], lockUntil: ts }
+
+function rateCleanup(now) {
+  if (rateMap.size < 500) return;
+  rateMap.forEach(function (rec, ip) {
+    if (rec.lockUntil <= now && (!rec.fails.length || rec.fails[rec.fails.length - 1] <= now - RATE_WINDOW_MS)) {
+      rateMap.delete(ip);
+    }
+  });
+}
+
+/* 返回 null 表示放行，否则返回要直接发出的 Response */
+function authGate(request, env) {
+  if (!env.ACCESS_CODE) return jsonResponse({ error: 'AI 未配置' }, 503);
+  var ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  var now = Date.now();
+  rateCleanup(now);
+  if (request.headers.get('x-access-code') === env.ACCESS_CODE) {
+    rateMap.delete(ip);   // 正确访问码不受影响，并清掉之前的错误记录
+    return null;
   }
-  if (request.headers.get('x-access-code') !== env.ACCESS_CODE) {
-    return jsonResponse({ error: '访问码不对，去「我的」里检查' }, 401);
+  var rec = rateMap.get(ip);
+  if (rec && rec.lockUntil > now) {
+    return jsonResponse({ error: '尝试次数过多，稍后再试' }, 429);
+  }
+  if (!rec) { rec = { fails: [], lockUntil: 0 }; rateMap.set(ip, rec); }
+  rec.fails = rec.fails.filter(function (t) { return t > now - RATE_WINDOW_MS; });
+  rec.fails.push(now);
+  if (rec.fails.length >= RATE_MAX_FAILS) {
+    rec.lockUntil = now + RATE_WINDOW_MS;
+    rec.fails = [];
+  }
+  return jsonResponse({ error: '访问码不对，去「我的」里检查' }, 401);
+}
+
+async function handleAi(request, env) {
+  var gate = authGate(request, env);
+  if (gate) return gate;
+  if (!env.DEEPSEEK_API_KEY) {
+    return jsonResponse({ error: 'AI 未配置' }, 503);
   }
   var body;
   try {
@@ -292,12 +335,8 @@ function fetchTtsUpstream(env, text, body) {
 }
 
 async function handleTts(request, env) {
-  if (!env.ACCESS_CODE) {
-    return jsonResponse({ error: 'AI 未配置' }, 503);
-  }
-  if (request.headers.get('x-access-code') !== env.ACCESS_CODE) {
-    return jsonResponse({ error: '访问码不对，去「我的」里检查' }, 401);
-  }
+  var gate = authGate(request, env);
+  if (gate) return gate;
   var body;
   try {
     body = await request.json();
@@ -334,7 +373,7 @@ async function handleTts(request, env) {
   });
 }
 
-export { MODELS, DEFAULT_MODEL, pickModel, extractJson, buildPrompt, normalize,
+export { MODELS, DEFAULT_MODEL, pickModel, extractJson, buildPrompt, normalize, authGate, rateMap,
          OPENAI_TTS_VOICES, pickOpenAiVoice, pickTtsProvider, clampSpeed };
 
 export default {

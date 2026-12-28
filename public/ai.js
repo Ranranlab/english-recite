@@ -650,3 +650,40 @@
     }
   };
 })();
+
+/* ---------- 小物插画懒加载（decor-art.js 约 400KB，不阻塞首屏） ----------
+   用法：html 里放 window.DECOR_LAZY.img('teacup','done-art')，
+   渲染后调 window.DECOR_LAZY.hydrate(container)，加载完自动赋 src。 */
+window.DECOR_LAZY = (function () {
+  var loading = null;
+  function load() {
+    if (window.DECOR) return Promise.resolve(window.DECOR);
+    if (!loading) {
+      loading = new Promise(function (resolve) {
+        var sc = document.createElement('script');
+        sc.src = './decor-art.js';
+        sc.onload = function () { resolve(window.DECOR || {}); };
+        sc.onerror = function () { resolve({}); };
+        document.head.appendChild(sc);
+      });
+    }
+    return loading;
+  }
+  return {
+    img: function (key, cls) {
+      return '<img class="' + (cls || '') + '" data-decor="' + key + '" alt="" style="visibility:hidden">';
+    },
+    hydrate: function (root) {
+      var scope = root || document;
+      var imgs = scope.querySelectorAll ? scope.querySelectorAll('img[data-decor]') : [];
+      if (!imgs.length) return;
+      load().then(function (decor) {
+        imgs.forEach(function (im) {
+          var src = decor[im.getAttribute('data-decor')];
+          if (src) { im.src = src; im.style.visibility = ''; }
+          else im.remove();
+        });
+      });
+    }
+  };
+})();

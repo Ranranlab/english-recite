@@ -72,7 +72,15 @@ function mergeCustomItems(list, sourceTitle, preserveId){
 }
 
 var KEY = 'bcz_progress_v1';
-var INTERVAL = { '生': 1, '半熟': 3, '熟': 7 };
+var INTERVAL = { '生': 1, '半熟': 3 };
+var OK_SEQ = [7, 14, 30, 60, 90];   // 连续「熟」间隔递增，封顶 90 天
+function intervalFor(prevStreak, st){
+  if (st === '熟') {
+    var streak = (prevStreak || 0) + 1;
+    return { days: OK_SEQ[Math.min(streak - 1, OK_SEQ.length - 1)], streak: streak };
+  }
+  return { days: INTERVAL[st] || 1, streak: 0 };
+}
 var ST_CLASS = { '生': 'new', '半熟': 'half', '熟': 'ok' };
 
 /* ---------- 日期工具 ---------- */
@@ -153,7 +161,9 @@ function grade(id, st){
   r.st = st;
   r.reps++;
   r.last = today();
-  r.due = addDays(today(), INTERVAL[st]);
+  var iv = intervalFor(r.streak, st);
+  r.streak = iv.streak;
+  r.due = addDays(today(), iv.days);
   S.log[today()] = (S.log[today()] || 0) + 1;
   markStreak();
   save();
@@ -322,7 +332,7 @@ function renderToday(){
   var done = S.log[today()] || 0;
   document.getElementById('todayFoot').innerHTML = done
     ? '今天已经背了 <b style="color:var(--primary)">' + done + '</b> 条'
-    : '生词 1 天后复习 · 半熟 3 天 · 熟 7 天';
+    : '生词 1 天后复习 · 半熟 3 天 · 熟 7 天起，连续答熟越拉越长';
   if (window.ART) window.ART.renderHomeEntry();
 }
 
@@ -463,7 +473,7 @@ function renderSes(){
   ses.revealed = false;
   var it = MAP[ses.queue[ses.idx]];
   document.getElementById('sBody').innerHTML = (ses.mode === 'spell' ? spellFace(it) : cardFace(it));
-  document.getElementById('sFoot').innerHTML = (ses.mode === 'spell' ? spellFoot() : cardFoot());
+  document.getElementById('sFoot').innerHTML = (ses.mode === 'spell' ? spellFoot() : cardFoot(it));
   bindSes(it);
   var body = document.getElementById('sBody');
   body.scrollTop = 0;
@@ -486,12 +496,12 @@ function cardFace(it){
     '<div id="answerBox"></div>' +
     '</div>';
 }
-function cardFoot(){
+function cardFoot(it){
   return '<button class="btn btn-primary reveal-btn" id="btnReveal">看答案</button>' +
     '<div class="grade" id="gradeBox">' +
       '<button class="g1" data-st="生"><b>生</b><small>明天</small></button>' +
       '<button class="g2" data-st="半熟"><b>半熟</b><small>3 天后</small></button>' +
-      '<button class="g3" data-st="熟"><b>熟</b><small>7 天后</small></button>' +
+      '<button class="g3" data-st="熟"><b>熟</b><small>' + intervalFor(it && S.items[it.id] ? S.items[it.id].streak : 0, '熟').days + ' 天后</small></button>' +
     '</div>';
 }
 function answerHtml(it){
@@ -605,7 +615,7 @@ function renderDone(){
   if (ses.mode === 'spell') {
     body = '<div class="done">' +
       '<div class="badge-ok">' + CHECK_SVG + '</div>' +
-      ((window.DECOR&&window.DECOR.teacup)?'<img class="done-art" src="'+window.DECOR.teacup+'" alt="">':'') + '<h2>本轮拼写完成</h2>' +
+      window.DECOR_LAZY.img('teacup','done-art') + '<h2>本轮拼写完成</h2>' +
       '<p>' + (ses.extra ? '今天没有到期词条，这是加练的一轮' : '共练了 ' + total + ' 条') + '</p>' +
       '<div class="nums">' +
         '<div><b style="color:var(--primary)">' + ses.right + '</b><span>正确</span></div>' +
@@ -618,18 +628,19 @@ function renderDone(){
   } else {
     body = '<div class="done">' +
       '<div class="badge-ok">' + CHECK_SVG + '</div>' +
-      ((window.DECOR&&window.DECOR.candle)?'<img class="done-art" src="'+window.DECOR.candle+'" alt="">':'') + '<h2>本轮完成</h2>' +
+      window.DECOR_LAZY.img('candle','done-art') + '<h2>本轮完成</h2>' +
       '<p>' + (ses.extra ? '今天没有到期词条，这是加练的一轮' : '共背了 ' + total + ' 条，已排好下次复习') + '</p>' +
       '<div class="nums">' +
         '<div><b style="color:var(--red)">' + st['生'] + '</b><span>生 · 明天</span></div>' +
         '<div><b style="color:var(--amber)">' + st['半熟'] + '</b><span>半熟 · 3 天</span></div>' +
-        '<div><b style="color:var(--primary)">' + st['熟'] + '</b><span>熟 · 7 天</span></div>' +
+        '<div><b style="color:var(--primary)">' + st['熟'] + '</b><span>熟 · 递增</span></div>' +
       '</div>' +
       '<div class="acts"><button class="btn btn-ghost" id="btnDoneBack" style="flex:1">返回首页</button>' +
         '<button class="btn btn-primary" id="btnDoneAgain" style="flex:1">再来一轮</button></div>' +
       '</div>';
   }
   document.getElementById('sBody').innerHTML = body;
+  window.DECOR_LAZY.hydrate(document.getElementById('sBody'));
   document.getElementById('sFoot').innerHTML = '<div style="text-align:center;font-size:13px;color:var(--muted)">已连续打卡 ' + S.streak.days + ' 天</div>';
   document.getElementById('btnDoneBack').addEventListener('click', closeSes);
   document.getElementById('btnDoneAgain').addEventListener('click', function(){
@@ -887,7 +898,10 @@ fillAiSettings();
   try { last = parseInt(localStorage.getItem('bcz_bunny_last') || '0', 10) || 0; } catch (e) {}
   var n = 1 + Math.floor(Math.random() * 5);
   if (n === last) n = n % 5 + 1;
-  if (window.BUNNY_ART && window.BUNNY_ART[n - 1]) img.src = window.BUNNY_ART[n - 1];
+  var sc = document.createElement('script');
+  sc.src = './bunny-art-' + n + '.js';
+  sc.onload = function () { if (window.BUNNY_ART_ONE) img.src = window.BUNNY_ART_ONE; };
+  document.head.appendChild(sc);
   try { localStorage.setItem('bcz_bunny_last', String(n)); } catch (e) {}
 })();
 

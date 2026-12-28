@@ -8,7 +8,16 @@
   var MAX_CHARS = 260000;
   var MAX_SENTS = 1500;
   var BATCH = 25;                 // 一轮最多背多少句
-  var IST = { '生': 1, '半熟': 3, '熟': 7 };
+  var IST = { '生': 1, '半熟': 3 };
+  var OK_SEQ = [7, 14, 30, 60, 90];   // 连续「熟」间隔递增，封顶 90 天
+  /* prevStreak: 之前连续答「熟」次数（旧数据无此字段按 0） */
+  function intervalFor(prevStreak, st) {
+    if (st === '熟') {
+      var streak = (prevStreak || 0) + 1;
+      return { days: OK_SEQ[Math.min(streak - 1, OK_SEQ.length - 1)], streak: streak };
+    }
+    return { days: IST[st] || 1, streak: 0 };   // 生/半熟清零熟计数
+  }
 
   var store = loadStore();
   var cur = null;                 // 当前打开的文章
@@ -298,10 +307,11 @@
   function renderList() {
     var box = document.getElementById('artList');
     if (!store.arts.length) {
-      box.innerHTML = '<div class="empty"><img src="' + ((window.DECOR && window.DECOR.letters) || './art/pot.jpg') + '" alt="">' +
+      box.innerHTML = '<div class="empty">' + window.DECOR_LAZY.img('letters') +
         '<b>还没有导入文章</b>' +
         '点右上角「＋ 导入」，把 PDF 拖进来或直接粘贴正文，' +
         '我会抠掉页眉页脚、把断行接回去，再按句拆好。</div>';
+      window.DECOR_LAZY.hydrate(box);
     } else {
       box.innerHTML = store.arts.map(function (a) {
         var s = artStats(a);
@@ -452,7 +462,8 @@
     var r = cur.prog[key];
     var order = ['生', '半熟', '熟'];
     var next = r ? order[(order.indexOf(r.st) + 1) % 3] : '半熟';
-    cur.prog[key] = { st: next, due: addDays(today(), IST[next]), reps: (r ? r.reps : 0) + 1 };
+    var iv = intervalFor(r ? r.streak : 0, next);
+    cur.prog[key] = { st: next, due: addDays(today(), iv.days), reps: (r ? r.reps : 0) + 1, streak: iv.streak };
     saveStore();
     el.className = 'sent ' + (next === '熟' ? 'st-ok' : (next === '半熟' ? 'st-half' : 'st-new'));
     var s = artStats(cur);
@@ -527,19 +538,41 @@
     document.getElementById('asCount').textContent = (ses.i + 1) + '/' + ses.q.length;
     var words = sent.split(/\s+/).length;
     var show = words <= 4 ? 1 : (words <= 10 ? 2 : 3);
+    var mode = maskMode();
+    ses.clozeBlanks = null;
+    var maskHtml;
+    if (mode === 'cloze') {
+      var cz = clozeSentence(sent);
+      ses.clozeBlanks = cz.blanks;
+      maskHtml = cz.html;
+    } else if (mode === 'zh') {
+      var hit = window.AI && window.AI.cached ? window.AI.cached(sent) : null;
+      maskHtml = hit
+        ? '<span class="mask-zh">' + esc(hit.translation) + '</span>'
+        : '<span class="mask-zh-hint">这句还没有中文翻译。先点「看全句」→「AI 讲解」生成，之后就能用看中文回忆了。</span>';
+    } else {
+      maskHtml = maskSentence(sent, show);
+    }
     document.getElementById('asBody').innerHTML =
       '<div class="face card fill">' +
         '<div class="ptag">第 ' + (item.p + 1) + ' 段 · 第 ' + (item.s + 1) + ' 句 · ' + words + ' 词</div>' +
-        '<div class="mask-sent" id="maskBox">' + maskSentence(sent, show) + '</div>' +
+        maskModesHtml(mode) +
+        '<div class="mask-sent" id="maskBox">' + maskHtml + '</div>' +
         '<div class="ans-tools" id="maskTools">' + speakBtn(sent) + '</div>' +
         '<div id="asAnswer"></div>' +
       '</div>';
+    document.querySelectorAll('[data-mask-mode]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        try { localStorage.setItem('bcz_mask_mode', b.getAttribute('data-mask-mode')); } catch (e) {}
+        renderSes();
+      });
+    });
     document.getElementById('asFoot').innerHTML =
       '<button class="btn btn-primary reveal-btn" id="asReveal">看全句</button>' +
       '<div class="grade" id="asGrade">' +
         '<button class="g1" data-st="生"><b>生</b><small>明天</small></button>' +
         '<button class="g2" data-st="半熟"><b>半熟</b><small>3 天后</small></button>' +
-        '<button class="g3" data-st="熟"><b>熟</b><small>7 天后</small></button>' +
+        '<button class="g3" data-st="熟"><b>熟</b><small>' + intervalFor((ses.a.prog[item.k] || {}).streak, '熟').days + ' 天后</small></button>' +
       '</div>';
     document.querySelectorAll('#maskTools [data-say]').forEach(function (b) {
       b.addEventListener('click', function () { speak(b.getAttribute('data-say'), 0.9, b); });
@@ -549,7 +582,7 @@
       document.getElementById('maskBox').style.display = 'none';
       document.getElementById('maskTools').style.display = 'none';
       document.getElementById('asAnswer').innerHTML =
-        '<div class="answer"><div class="sent-full">' + esc(sent) + '</div>' +
+        '<div class="answer"><div class="sent-full">' + highlightCloze(sent, ses.clozeBlanks) + '</div>' +
         '<div class="ans-tools">' + speakBtn(sent) +
         '<button class="ai-explain-btn" id="asExplain">AI 讲解</button></div>' +
         '<div id="asExplainBox"></div></div>';
@@ -617,6 +650,56 @@
     });
   }
 
+
+  /* ---------- 背诵模式：露前几词 / 随机挖空 / 看中文回忆 ---------- */
+  var MASK_MODES = [['head', '露前几词'], ['cloze', '随机挖空'], ['zh', '看中文']];
+  function maskMode() {
+    try {
+      var m = localStorage.getItem('bcz_mask_mode');
+      return (m === 'cloze' || m === 'zh') ? m : 'head';
+    } catch (e) { return 'head'; }
+  }
+  var STOP = { the:1, a:1, an:1, and:1, or:1, but:1, of:1, to:1, in:1, on:1, at:1,
+               is:1, are:1, was:1, were:1, be:1, it:1, its:1, this:1, that:1,
+               i:1, you:1, he:1, she:1, we:1, they:1, my:1, your:1, his:1, her:1,
+               with:1, for:1, as:1, by:1, from:1, into:1, over:1, under:1, about:1, than:1, then:1, when:1, what:1, who:1, how:1, all:1, can:1, will:1, would:1, there:1, their:1, them:1, not:1, do:1, does:1, have:1, has:1 };
+  /* 随机挖掉约 30% 实词，返回 { html, blanks:Set<词下标> } */
+  function clozeSentence(text) {
+    var words = text.split(/\s+/);
+    var cand = [];
+    words.forEach(function (w, i) {
+      var core = w.replace(/[^A-Za-z'-]/g, '').toLowerCase();
+      if (core.length >= 3 && !STOP[core]) cand.push(i);
+    });
+    var n = cand.length ? Math.max(1, Math.round(cand.length * 0.3)) : 0;
+    // Fisher-Yates 洗牌取前 n
+    for (var i = cand.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = cand[i]; cand[i] = cand[j]; cand[j] = t;
+    }
+    var blanks = {};
+    cand.slice(0, n).forEach(function (i) { blanks[i] = true; });
+    var html = words.map(function (w, i) {
+      if (!blanks[i]) return esc(w);
+      var core = w.replace(/[^A-Za-z0-9'-]/g, '');
+      var px = Math.max(28, Math.min(90, 10 + core.length * 7));
+      var trail = (w.match(/[^A-Za-z0-9'-]+$/) || [''])[0];
+      return '<span class="cloze-blank" style="width:' + px + 'px"></span>' + esc(trail);
+    }).join(' ');
+    return { html: html, blanks: blanks };
+  }
+  /* 看全句时高亮被挖的词 */
+  function highlightCloze(text, blanks) {
+    return text.split(/\s+/).map(function (w, i) {
+      return blanks && blanks[i] ? '<mark class="cloze-hl">' + esc(w) + '</mark>' : esc(w);
+    }).join(' ');
+  }
+  function maskModesHtml(mode) {
+    return '<div class="mask-modes">' + MASK_MODES.map(function (m) {
+      return '<button data-mask-mode="' + m[0] + '"' + (m[0] === mode ? ' class="on"' : '') + '>' + m[1] + '</button>';
+    }).join('') + '</div>';
+  }
+
   function maskSentence(text, show) {
     return text.split(/\s+/).map(function (w, i) {
       if (i < show) return esc(w);
@@ -628,7 +711,8 @@
 
   function setProg(a, key, st) {
     var r = a.prog[key];
-    a.prog[key] = { st: st, due: addDays(today(), IST[st]), reps: (r ? r.reps : 0) + 1 };
+    var iv = intervalFor(r ? r.streak : 0, st);
+    a.prog[key] = { st: st, due: addDays(today(), iv.days), reps: (r ? r.reps : 0) + 1, streak: iv.streak };
     saveStore();
   }
 

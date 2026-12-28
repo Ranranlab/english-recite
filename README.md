@@ -1,40 +1,56 @@
 # 30 天英语背诵 · English Recite
 
 移动端优先的英语背诵网页：**导入 PDF / 粘贴正文 → 自动抠正文 → 清洗分句 → 逐句背诵**，
-附带 21 条 TED 精读词条的间隔复习卡片。纯静态，无构建步骤，无需后端。
+附带 21 条 TED 精读词条的间隔复习卡片。
+
+架构是 Cloudflare Worker + 静态资源：`public/` 是前端，`src/worker.js` 是 `/api` 后端
+（AI 讲解/生词提取/清洗/划词问答转发 DeepSeek，语音朗读转发 OpenAI TTS）。
+无构建步骤。
 
 ## 功能
 
 | 模块 | 说明 |
 | --- | --- |
-| 文章导入 | 文字版 PDF（pdf.js）、TXT、Markdown，或直接粘贴正文 |
-| 正文清洗 | 去页眉页脚/页码/版权行/水印，接回连字符断词与断行，按行长中位数还原段落 |
+| 文章导入 | 文字版 PDF（pdf.js）、TXT、Markdown，或直接粘贴正文；导入后可编辑 |
+| 正文清洗 | 去页眉页脚/页码/版权行/水印，接回连字符断词与断行，还原段落；也可 AI 清洗 |
 | 分句 | 英文分句，处理 `Mr.` `U.S.` `e.g.` 等缩写与 `3.14` 小数点，不误切 |
 | 三种视图 | 通读（按段，可整段朗读）· 句子（逐句，点击切换掌握度）· 逐句背诵 |
-| 逐句背诵 | 只露前 3 个词，其余遮住；点开看全句 + 发音；自评 生/半熟/熟 |
-| 间隔复习 | 生 → 1 天，半熟 → 3 天，熟 → 7 天；每轮最多 25 句 |
-| 词条卡片 | 21 条内置词条，翻转卡片 + 拼写自测 |
-| 数据 | localStorage；支持导出/导入 JSON（含文章），换设备不丢进度 |
+| 逐句背诵 | 三种模式：露前几词 / 随机挖空（约 30% 实词）/ 看中文回忆英文；点开看全句 + 发音 + AI 讲解 |
+| 间隔复习 | 生 → 1 天，半熟 → 3 天，熟 → 7 天起、连续答熟递增 14/30/60/90 天封顶；每轮最多 25 句 |
+| 划词笔记 | 选中词/句式问 AI，结合整句讲解；词组进词条库，原文高亮，笔记可导出 |
+| 词条卡片 | 21 条内置词条 + AI 提取生词，翻转卡片 + 拼写自测 |
+| 语音 | OpenAI gpt-4o-mini-tts（多音色、语速可调，句子与单词分开），或浏览器语音 |
+| 数据 | localStorage；支持导出/导入 JSON（含文章、词条、笔记）。云端同步待接入 Cloudflare KV |
 | PWA | 可添加到主屏幕，Service Worker 离线缓存（含 PDF 解析库） |
+
+## AI 两种使用方式
+
+- **站长模式**：前端请求本站 `/api/ai`、`/api/tts`，带访问码（`x-access-code` 头）；
+  DeepSeek / OpenAI 密钥只存在 Cloudflare 运行时变量里，不进前端、不进仓库。
+  访问码错误有 IP 限流（10 分钟错 5 次锁 10 分钟），访问码请用长随机串。
+- **自带 key 模式（BYOK）**：分享链接给朋友时用。朋友填自己的 DeepSeek / OpenAI /
+  自定义 OpenAI 兼容接口 key，浏览器直连官方接口，key 只存各自的 localStorage，
+  不经本站服务器。没填语音 key 时默认浏览器语音。
 
 ## 目录结构
 
 ```
-public/                     ← 站点根目录，Cloudflare Pages 的 output 就是它
-  index.html
-  app.js                   词条背诵逻辑
-  articles.js              文章导入 / 清洗分句 / 逐句背诵
-  data.js                  内置词条数据
-  sw.js                    离线缓存
-  manifest.json            添加到主屏幕
-  icon-192.png icon-512.png
-  vendor/pdf.min.js        pdf.js 3.11（主程序）
-  vendor/pdf.worker.min.js pdf.js 工作线程（1MB，必须一起部署，否则 PDF 导入失效）
-  fonts/*.woff2            EB Garamond（拉丁字母衬线体，SIL OFL）
-  art/hero.jpg             首页水彩插画
-  art/pot.jpg              空状态小花盆
-wrangler.toml
-.github/workflows/deploy.yml
+public/                     ← 前端静态资源（Worker 的 assets 目录）
+  index.html                界面与样式
+  app.js                    词条背诵 + 设置
+  articles.js               文章导入 / 清洗分句 / 逐句背诵
+  ai.js                     AI 调用、讲解缓存、TTS、插画懒加载
+  notes.js                  划词问 AI / 笔记 / 原文高亮
+  data.js                   内置词条数据
+  bunny-art-1..5.js         首页兔子插画（内嵌，按需只加载一张）
+  decor-art.js              小物插画（内嵌，空状态/完成页时懒加载）
+  sw.js                     离线缓存
+  manifest.json             添加到主屏幕
+  vendor/                   pdf.js（主程序 + worker，必须一起部署）
+  fonts/*.woff2             EB Garamond（本地字体，不走 Google Fonts）
+  art/                      首页与空状态插画
+src/worker.js               /api 后端（DeepSeek + OpenAI TTS 转发、访问码校验与限流）
+wrangler.toml               Worker 配置（assets 绑定名 STATIC，/api/* 先走 Worker）
 ```
 
 ## 本地预览
@@ -44,55 +60,56 @@ python -m http.server 8000 -d public
 # 打开 http://127.0.0.1:8000
 ```
 
+纯静态预览没有 `/api` 后端，AI 功能在站长模式下不可用（自带 key 模式可直连）。
 PDF 解析与 Service Worker 需要 HTTP 环境，直接双击 `file://` 打开不完整。
 
-## 部署到 Cloudflare Pages
+## 部署（Cloudflare Worker）
 
-### 方式 A：命令行 / Agent 部署（最快）
+本项目是 Worker（带 `/api` 后端），不是 Pages，不要用 `pages deploy`。
+
+### 方式 A：Cloudflare 连接 Git（现行方式，推 main 自动部署）
+
+Cloudflare 控制台 → Workers & Pages → 本项目 → 设置里连接 GitHub 仓库，
+构建命令留空，部署命令 `npx wrangler deploy`（读 `wrangler.toml`）。
+之后每次 push 到 `main` 自动重新部署。
+
+### 方式 B：命令行部署
 
 ```bash
-export CLOUDFLARE_API_TOKEN=你的token        # 权限：Account > Cloudflare Pages > Edit
-npx wrangler pages deploy public --project-name=english-recite
+npx wrangler deploy
 ```
 
-首次执行会让你选账号，成功后返回 `https://english-recite.pages.dev`。
-token 在 <https://dash.cloudflare.com/profile/api-tokens> 创建，模板选 "Edit Cloudflare Workers"。
+### 运行时密钥（必填，站长模式）
 
-### 方式 B：Pages 连接 Git（推一次自动部署）
+在 Cloudflare 控制台 → 本项目 → 设置 → **运行时变量和密钥**里添加（密钥类型）：
 
-1. Cloudflare 控制台 → Workers & Pages → Create → Pages → **Connect to Git**
-2. 选本仓库，Framework preset 选 `None`
-3. Build command 留空，**Build output directory 填 `public`**
-4. 保存即部署。之后每次 push 到 main 自动重建
-
-### 方式 C：GitHub Actions（推一次自动部署）
-
-在仓库 Settings → Secrets and variables → Actions 里加两个 secret：
-
-| Secret | 内容 |
+| 变量 | 内容 |
 | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | 同上，Pages:Edit 权限 |
-| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 控制台右下角 / 地址栏里的 account id |
+| `DEEPSEEK_API_KEY` | DeepSeek 官方 API 密钥（platform.deepseek.com 申请） |
+| `OPENAI_API_KEY` | OpenAI API 密钥（语音用，与 ChatGPT 订阅是两回事） |
+| `ACCESS_CODE` | 访问码，自己想的长随机串；前端「我的」设置里填同一个 |
 
-之后 push 到 `main` 会自动跑 `.github/workflows/deploy.yml`，也可以手动触发。
+注意加在「运行时」小节，不要加到「构建」小节的变量里，运行时读不到。
+没配置时 `/api/ai` 返回 503「AI 未配置」。
 
 ### 绑自有域名
 
-Pages 项目 → Custom domains → Set up a custom domain，填子域名即可（如 `recite.example.com`）。
-域名解析托管在 Cloudflare 时一键完成；DNS 在别家（阿里云等）时按提示加一条 `CNAME` 指向 `<project>.pages.dev`。
-注意 https 是「添加到主屏幕」和离线缓存的硬性前提。
+`wrangler.toml` 里 `routes` 已配 custom domain；换域名改那里，或在控制台
+项目 → 设置 → 域名和路由里添加。https 是「添加到主屏幕」和离线缓存的硬性前提。
 
 ## 已知限制
 
-- **只支持文字版 PDF**。扫描件（拍照、影印）没有文本层，纯前端需上 OCR，一页数秒且精度一般；建议先用微信「提取文字」/ 白描等转成文字版再导入。
+- **只支持文字版 PDF**。扫描件（拍照、影印）没有文本层，需先 OCR 转文字版再导入。
 - 单篇上限 1500 句 / 26 万字符，单文件 20MB。
-- 进度保存在访问者本机浏览器，不做账号同步；跨设备靠导出/导入 JSON。
-- 浏览器 TTS 音质依赖系统语音包，iOS/安卓的英式发音效果不同。
+- 进度保存在访问者本机浏览器（localStorage），删主屏幕图标会连数据一起删，
+  记得先导出 JSON 备份；云端同步（Cloudflare KV）待接入。
+- 浏览器 TTS 音质依赖系统语音包；AI 语音走 OpenAI，按字符计费。
 
 ## 视觉
 
-奶油纸色底（#FDF9F1）+ 衬线字体 + 宽字距小标签 + 大量留白，英文用 EB Garamond（本地 woff2，不走 Google Fonts），中文回退到系统宋体（Songti SC / Noto Serif CJK SC）。
-`art/` 下两张水彩插画由 AI 生成，边缘做了向底色的羽化渐变，随本项目自由使用。
+奶油纸色底 + 衬线字体 + 宽字距小标签 + 大量留白，英文用 EB Garamond
+（本地 woff2，不走 Google Fonts），中文回退到系统宋体。
+兔子与小物插画为水彩风、透明底抠图，随打开轮换。
 
 ## 内容来源
 

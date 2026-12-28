@@ -142,7 +142,8 @@
     var box = document.getElementById('notesBox');
     if (!box) return;
     if (!notes.length) {
-      box.innerHTML = '<div class="note-empty">' + ((window.DECOR && window.DECOR.vase) ? '<img src="' + window.DECOR.vase + '" alt="">' : '') + '还没有笔记。读文章时选中不懂的词或句式，点「问 AI」，讲解就能存到这里。</div>';
+      box.innerHTML = '<div class="note-empty">' + window.DECOR_LAZY.img('vase') + '还没有笔记。读文章时选中不懂的词或句式，点「问 AI」，讲解就能存到这里。</div>';
+      window.DECOR_LAZY.hydrate(box);
       return;
     }
     box.innerHTML = notes.map(function (n) {
