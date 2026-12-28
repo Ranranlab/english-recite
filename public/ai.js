@@ -10,13 +10,25 @@
   var DEFAULT_MODEL = 'deepseek-ai/DeepSeek-V4-Flash';
   var CACHE_MAX = 200;
 
+  function pickProvider(provider) {
+    return provider === 'openai' ? 'openai' : 'siliconflow';
+  }
+
   function settings() {
     var o = {};
     try { o = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) {}
+    var ttsProvider = pickProvider(o.ttsProvider);
+    // 旧版只有 voice 字段（硅基流动音色），迁移到 voiceSf
+    var voiceSf = (typeof o.voiceSf === 'string' && o.voiceSf) ? o.voiceSf
+      : ((typeof o.voice === 'string' && o.voice) ? o.voice : 'claire');
+    var voiceOa = (typeof o.voiceOa === 'string' && o.voiceOa) ? o.voiceOa : 'nova';
     return {
       model: typeof o.model === 'string' && o.model ? o.model : DEFAULT_MODEL,
       code: typeof o.code === 'string' ? o.code : '',
-      voice: typeof o.voice === 'string' && o.voice ? o.voice : 'claire',
+      ttsProvider: ttsProvider,
+      voiceSf: voiceSf,
+      voiceOa: voiceOa,
+      voice: ttsProvider === 'openai' ? voiceOa : voiceSf,
       ttsOn: o.ttsOn !== false
     };
   }
@@ -25,8 +37,18 @@
     var next = settings();
     if (partial && typeof partial.model === 'string') next.model = partial.model;
     if (partial && typeof partial.code === 'string') next.code = partial.code.trim();
-    if (partial && typeof partial.voice === 'string') next.voice = partial.voice;
+    if (partial && typeof partial.ttsProvider === 'string') {
+      next.ttsProvider = pickProvider(partial.ttsProvider);
+    }
+    if (partial && typeof partial.voiceSf === 'string' && partial.voiceSf) next.voiceSf = partial.voiceSf;
+    if (partial && typeof partial.voiceOa === 'string' && partial.voiceOa) next.voiceOa = partial.voiceOa;
+    if (partial && typeof partial.voice === 'string' && partial.voice) {
+      // voice 视为当前 provider 的音色（兼容旧调用）
+      if (next.ttsProvider === 'openai') next.voiceOa = partial.voice;
+      else next.voiceSf = partial.voice;
+    }
     if (partial && typeof partial.ttsOn === 'boolean') next.ttsOn = partial.ttsOn;
+    next.voice = next.ttsProvider === 'openai' ? next.voiceOa : next.voiceSf;
     try { localStorage.setItem(SKEY, JSON.stringify(next)); } catch (e) {}
     return next;
   }
@@ -86,8 +108,8 @@
       });
   }
 
-  /* ---------- AI 语音（CosyVoice2） ---------- */
-  var ttsCache = {};   // key: voice|speed|text -> blob URL，本次打开期间有效
+  /* ---------- AI 语音（硅基流动 CosyVoice2 / OpenAI） ---------- */
+  var ttsCache = {};   // key: provider|voice|speed|text -> blob URL，本次打开期间有效
   var ttsInflight = {}; // key -> Promise，预合成与点击同句时共享一个请求
   var userInFlight = 0; // 用户主动点击的请求数，预合成要让路
 
@@ -144,9 +166,9 @@
     });
   }
 
-  function fetchTts(key, text, voice, sp, code) {
+  function fetchTts(key, text, provider, voice, sp, code) {
     var ctl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 70000) : null;
     return fetch('/api/tts', {
       signal: ctl ? ctl.signal : undefined,
       method: 'POST',
@@ -154,7 +176,7 @@
         'content-type': 'application/json',
         'x-access-code': code
       },
-      body: JSON.stringify({ text: String(text).slice(0, 600), voice: voice, speed: sp })
+      body: JSON.stringify({ text: String(text).slice(0, 600), provider: provider, voice: voice, speed: sp })
     }).then(function (res) {
       if (!res.ok) {
         return res.json().catch(function () { return null; }).then(function (data) {
@@ -182,9 +204,11 @@
     var s = settings();
     var code = (opts && opts.code) || s.code;
     if (!code) return Promise.reject(new Error('先去「我的」里填 AI 访问码'));
-    var voice = (opts && opts.voice) || s.voice;
+    var provider = pickProvider((opts && opts.provider) || s.ttsProvider);
+    var voice = (opts && opts.voice) ||
+      (provider === 'openai' ? s.voiceOa : s.voiceSf);
     var sp = typeof speed === 'number' && isFinite(speed) ? speed : 1;
-    var key = voice + '|' + sp + '|' + text;
+    var key = provider + '|' + voice + '|' + sp + '|' + text;
     if (ttsCache[key]) return Promise.resolve(ttsCache[key]);
     if (ttsInflight[key]) return ttsInflight[key];
     var promise = idbGet(key).then(function (blob) {
@@ -193,7 +217,7 @@
         ttsCache[key] = url;
         return url;
       }
-      return fetchTts(key, text, voice, sp, code);
+      return fetchTts(key, text, provider, voice, sp, code);
     });
     ttsInflight[key] = promise;
     var clear = function () { if (ttsInflight[key] === promise) delete ttsInflight[key]; };

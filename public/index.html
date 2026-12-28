@@ -594,6 +594,13 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
           <input id="aiCode" type="password" autocomplete="off" placeholder="填好后才能用 AI 功能">
         </div>
         <div class="ai-row">
+          <label for="aiTtsProvider">语音服务</label>
+          <select id="aiTtsProvider">
+            <option value="siliconflow">硅基流动 CosyVoice</option>
+            <option value="openai">OpenAI 高品质</option>
+          </select>
+        </div>
+        <div class="ai-row">
           <label for="aiVoice">朗读音色</label>
           <select id="aiVoice">
             <option value="claire">Claire（女声 · 默认）</option>
@@ -609,7 +616,7 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
         </div>
         <button class="act-btn" id="btnAiTts"><span>朗读用 AI 语音</span><span class="arrow" id="aiTtsState">开</span></button>
         <button class="btn btn-ghost ai-save" id="aiSave">保存 AI 设置</button>
-        <div class="ai-hint">AI 讲解、生词提取、智能清洗走硅基流动，访问码只存在这台设备上。</div>
+        <div class="ai-hint">AI 讲解、生词提取、智能清洗走硅基流动；语音可选 OpenAI。访问码只存在这台设备上。</div>
         <button class="act-btn" id="btnExport"><span>导出全部进度（含文章）</span><span class="arrow">↓</span></button>
         <button class="act-btn" id="btnImport"><span>导入进度</span><span class="arrow">↑</span></button>
         <button class="act-btn danger" id="btnReset"><span>清空全部进度</span><span class="arrow">↺</span></button>

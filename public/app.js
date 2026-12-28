@@ -719,24 +719,70 @@ document.getElementById('btnReset').addEventListener('click', function(){
 });
 
 /* ---------- AI 设置 ---------- */
+var AI_VOICES = {
+  siliconflow: [
+    ['claire', 'Claire（女声 · 默认）'], ['anna', 'Anna（女声）'],
+    ['bella', 'Bella（女声）'], ['diana', 'Diana（女声）'],
+    ['alex', 'Alex（男声）'], ['benjamin', 'Benjamin（男声）'],
+    ['charles', 'Charles（男声）'], ['david', 'David（男声）']
+  ],
+  openai: [
+    ['nova', 'Nova（女声 · 默认）'], ['coral', 'Coral（女声）'],
+    ['shimmer', 'Shimmer（女声）'], ['sage', 'Sage（女声）'],
+    ['onyx', 'Onyx（男声）'], ['echo', 'Echo（男声）'],
+    ['ash', 'Ash（男声）'], ['ballad', 'Ballad（男声）'],
+    ['alloy', 'Alloy（中性）'], ['fable', 'Fable（中性）'],
+    ['verse', 'Verse（中性）'], ['marin', 'Marin（中性）'],
+    ['cedar', 'Cedar（中性）']
+  ]
+};
+/* 两个服务各记一个未保存的音色选择，来回切换不丢 */
+var aiVoiceDraft = { siliconflow: 'claire', openai: 'nova' };
+function renderAiVoiceOptions(provider, selected){
+  var voice = document.getElementById('aiVoice');
+  if (!voice) return;
+  var list = AI_VOICES[provider] || AI_VOICES.siliconflow;
+  voice.innerHTML = list.map(function(v){
+    return '<option value="' + v[0] + '">' + v[1] + '</option>';
+  }).join('');
+  voice.value = selected;
+  if (voice.value !== selected) voice.value = list[0][0];
+  aiVoiceDraft[provider] = voice.value;
+}
 function fillAiSettings(){
   if (!window.AI) return;
   var s = window.AI.settings();
   var sel = document.getElementById('aiModel');
   var code = document.getElementById('aiCode');
-  var voice = document.getElementById('aiVoice');
+  var provider = document.getElementById('aiTtsProvider');
   var ttsState = document.getElementById('aiTtsState');
   if (sel) sel.value = s.model;
   if (code) code.value = s.code;
-  if (voice) voice.value = s.voice;
+  aiVoiceDraft.siliconflow = s.voiceSf;
+  aiVoiceDraft.openai = s.voiceOa;
+  if (provider) provider.value = s.ttsProvider;
+  renderAiVoiceOptions(s.ttsProvider, s.voice);
   if (ttsState) ttsState.textContent = s.ttsOn ? '开' : '关';
 }
+document.getElementById('aiTtsProvider').addEventListener('change', function(){
+  var provider = this.value === 'openai' ? 'openai' : 'siliconflow';
+  renderAiVoiceOptions(provider, aiVoiceDraft[provider]);
+});
+document.getElementById('aiVoice').addEventListener('change', function(){
+  var provider = document.getElementById('aiTtsProvider').value;
+  aiVoiceDraft[provider === 'openai' ? 'openai' : 'siliconflow'] = this.value;
+});
 document.getElementById('aiSave').addEventListener('click', function(){
   if (!window.AI) return;
+  var provider = document.getElementById('aiTtsProvider').value === 'openai'
+    ? 'openai' : 'siliconflow';
+  aiVoiceDraft[provider] = document.getElementById('aiVoice').value;
   window.AI.saveSettings({
     model: document.getElementById('aiModel').value,
     code: document.getElementById('aiCode').value,
-    voice: document.getElementById('aiVoice').value
+    ttsProvider: provider,
+    voiceSf: aiVoiceDraft.siliconflow,
+    voiceOa: aiVoiceDraft.openai
   });
   toast('AI 设置已保存');
 });
@@ -748,10 +794,12 @@ document.getElementById('btnAiTts').addEventListener('click', function(){
   toast(on ? '朗读用 AI 语音' : '朗读用浏览器语音');
 });
 document.getElementById('aiVoiceTrial').addEventListener('click', function(){
+  var provider = document.getElementById('aiTtsProvider').value === 'openai'
+    ? 'openai' : 'siliconflow';
   var voice = document.getElementById('aiVoice').value;
   var code = document.getElementById('aiCode').value.trim();
   speak('The first follower is what transforms a lone nut into a leader.', 0.92, this,
-        { voice: voice, code: code || undefined, force: true });
+        { provider: provider, voice: voice, code: code || undefined, force: true });
 });
 fillAiSettings();
 
