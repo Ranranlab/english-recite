@@ -375,9 +375,9 @@
     var fw = fab.offsetWidth || 72, fh = fab.offsetHeight || 36;
     var x = rect.left + rect.width / 2 - fw / 2;
     x = Math.max(10, Math.min(x, window.innerWidth - fw - 10));
-    /* 放在选区下方，避开 iOS 系统菜单（多在选区上方）；下方放不下才放上方 */
-    var y = rect.bottom + 10;
-    if (y + fh > window.innerHeight - 10) y = Math.max(10, rect.top - fh - 10);
+    /* iOS 系统菜单贴着选区下方出现，按钮再往下让开一截；下方放不下才放上方 */
+    var y = rect.bottom + 72;
+    if (y + fh > window.innerHeight - 10) y = Math.max(10, rect.top - fh - 72);
     fab.style.left = x + 'px';
     fab.style.top = y + 'px';
   }
