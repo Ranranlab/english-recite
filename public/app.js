@@ -740,12 +740,6 @@ document.getElementById('btnReset').addEventListener('click', function(){
 /* ---------- AI 设置 ---------- */
 var AI_VOICES = {
   browser: [['system', '系统语音']],
-  siliconflow: [
-    ['claire', 'Claire（女声 · 默认）'], ['anna', 'Anna（女声）'],
-    ['bella', 'Bella（女声）'], ['diana', 'Diana（女声）'],
-    ['alex', 'Alex（男声）'], ['benjamin', 'Benjamin（男声）'],
-    ['charles', 'Charles（男声）'], ['david', 'David（男声）']
-  ],
   openai: [
     ['nova', 'Nova（女声 · 默认）'], ['coral', 'Coral（女声）'],
     ['shimmer', 'Shimmer（女声）'], ['sage', 'Sage（女声）'],
@@ -756,12 +750,12 @@ var AI_VOICES = {
     ['cedar', 'Cedar（中性）']
   ]
 };
-/* 两个服务各记一个未保存的音色选择，来回切换不丢 */
-var aiVoiceDraft = { browser: 'system', siliconflow: 'claire', openai: 'nova' };
+/* 未保存的音色选择，来回切换不丢 */
+var aiVoiceDraft = { browser: 'system', openai: 'nova' };
 function renderAiVoiceOptions(provider, selected){
   var voice = document.getElementById('aiVoice');
   if (!voice) return;
-  var list = AI_VOICES[provider] || AI_VOICES.siliconflow;
+  var list = AI_VOICES[provider] || AI_VOICES.openai;
   voice.innerHTML = list.map(function(v){
     return '<option value="' + v[0] + '">' + v[1] + '</option>';
   }).join('');
@@ -781,18 +775,18 @@ function syncAiSettingsUI(){
     if (el) el.style.display = on ? '' : 'none';
   }
   show('aiProviderRow', byok);
-  show('aiModelRow', !byok || aiProvider === 'siliconflow');
+  show('aiModelRow', !byok || aiProvider === 'deepseek');
   show('aiOaModelRow', byok && aiProvider === 'openai');
   show('aiCustomBaseRow', byok && aiProvider === 'custom');
   show('aiCustomModelRow', byok && aiProvider === 'custom');
   show('aiCustomKeyRow', byok && aiProvider === 'custom');
-  show('aiSfKeyRow', byok && (aiProvider === 'siliconflow' || ttsProvider === 'siliconflow'));
+  show('aiDsKeyRow', byok && aiProvider === 'deepseek');
   show('aiOaKeyRow', byok && (aiProvider === 'openai' || ttsProvider === 'openai'));
   show('aiCodeRow', !byok);
   var hint = document.getElementById('aiHint');
   if (hint) hint.textContent = byok
     ? '自带 key 模式：key 只存在这台设备的浏览器里，AI 和语音都直连官方接口，不经过本站服务器，用你自己的余额。'
-    : 'AI 讲解、生词提取、智能清洗走硅基流动；语音可选 OpenAI。访问码只存在这台设备上。';
+    : 'AI 讲解、生词提取、智能清洗走 DeepSeek；语音走 OpenAI。访问码只存在这台设备上。';
 }
 function fillAiSettings(){
   if (!window.AI) return;
@@ -803,7 +797,7 @@ function fillAiSettings(){
   var ttsState = document.getElementById('aiTtsState');
   document.getElementById('aiMode').value = s.mode;
   document.getElementById('aiProvider').value = s.aiProvider;
-  document.getElementById('aiSfKey').value = s.sfKey;
+  document.getElementById('aiDsKey').value = s.dsKey;
   document.getElementById('aiOaKey').value = s.oaKey;
   document.getElementById('aiCustomBase').value = s.customBase;
   document.getElementById('aiCustomKey').value = s.customKey;
@@ -813,7 +807,6 @@ function fillAiSettings(){
   if (oaModel.value !== s.oaModel) oaModel.value = 'gpt-4o-mini';
   if (sel) sel.value = s.model;
   if (code) code.value = s.code;
-  aiVoiceDraft.siliconflow = s.voiceSf;
   aiVoiceDraft.openai = s.voiceOa;
   if (provider) provider.value = s.ttsProvider;
   var speed = document.getElementById('aiSpeed');
@@ -827,7 +820,6 @@ function fillAiSettings(){
 document.getElementById('aiMode').addEventListener('change', function(){
   /* 切到自带 key 且还没填任何语音 key：默认浏览器语音，免 key 先能用 */
   if (this.value === 'byok' &&
-      !document.getElementById('aiSfKey').value.trim() &&
       !document.getElementById('aiOaKey').value.trim()) {
     document.getElementById('aiTtsProvider').value = 'browser';
     renderAiVoiceOptions('browser', 'system');
@@ -851,7 +843,7 @@ document.getElementById('aiSave').addEventListener('click', function(){
   window.AI.saveSettings({
     mode: document.getElementById('aiMode').value,
     aiProvider: document.getElementById('aiProvider').value,
-    sfKey: document.getElementById('aiSfKey').value,
+    dsKey: document.getElementById('aiDsKey').value,
     oaKey: document.getElementById('aiOaKey').value,
     customBase: document.getElementById('aiCustomBase').value,
     customKey: document.getElementById('aiCustomKey').value,
@@ -860,7 +852,6 @@ document.getElementById('aiSave').addEventListener('click', function(){
     model: document.getElementById('aiModel').value,
     code: document.getElementById('aiCode').value,
     ttsProvider: provider,
-    voiceSf: aiVoiceDraft.siliconflow,
     voiceOa: aiVoiceDraft.openai,
     ttsSpeed: parseFloat(document.getElementById('aiSpeed').value)
   });
@@ -883,7 +874,6 @@ document.getElementById('aiVoiceTrial').addEventListener('click', function(){
   speak('The first follower is what transforms a lone nut into a leader.', 0.92, this,
         { provider: provider, voice: voice, code: code || undefined, force: true,
           mode: document.getElementById('aiMode').value,
-          sfKey: document.getElementById('aiSfKey').value.trim() || undefined,
           oaKey: document.getElementById('aiOaKey').value.trim() || undefined,
           speed: parseFloat(document.getElementById('aiSpeed').value) });
 });

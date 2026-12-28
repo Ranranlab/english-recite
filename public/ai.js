@@ -2,7 +2,7 @@
    AI 前端：设置、AI 调用、讲解缓存
    站长模式（owner）：走本站 /api/ai、/api/tts，访问码只存本机
      localStorage，密钥在 Cloudflare 后端。
-   自带 key 模式（byok）：浏览器直连硅基流动 / OpenAI / 自定义
+   自带 key 模式（byok）：浏览器直连 DeepSeek / OpenAI / 自定义
      OpenAI 兼容接口，key 只存本机 localStorage，不经本站服务器。
    ============================================================ */
 (function () {
@@ -10,12 +10,19 @@
 
   var SKEY = 'bcz_ai_v1';
   var CKEY = 'bcz_ai_explain_v1';
-  var DEFAULT_MODEL = 'deepseek-ai/DeepSeek-V4-Flash';
+  var DEFAULT_MODEL = 'deepseek-chat';
+  var MODELS = ['deepseek-chat', 'deepseek-reasoner'];
   var CACHE_MAX = 200;
 
-  function pickProvider(provider) {
-    return provider === 'openai' ? 'openai'
-      : (provider === 'browser' ? 'browser' : 'siliconflow');
+  /* 语音只剩 OpenAI / 浏览器；旧值（含已移除的服务）按模式迁移：
+     站长模式走 OpenAI，自带 key 模式先用浏览器语音免 key */
+  function pickProvider(provider, mode) {
+    if (provider === 'openai' || provider === 'browser') return provider;
+    return mode === 'byok' ? 'browser' : 'openai';
+  }
+
+  function pickModel(model) {
+    return MODELS.indexOf(model) >= 0 ? model : DEFAULT_MODEL;
   }
 
   function pickMode(mode) {
@@ -23,7 +30,8 @@
   }
 
   function pickAiProvider(provider) {
-    return (provider === 'openai' || provider === 'custom') ? provider : 'siliconflow';
+    // 旧值 'siliconflow' 等一律迁移为 DeepSeek
+    return (provider === 'openai' || provider === 'custom') ? provider : 'deepseek';
   }
 
   function strField(v) {
@@ -33,28 +41,23 @@
   function settings() {
     var o = {};
     try { o = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) {}
-    var ttsProvider = (typeof o.ttsProvider === 'string' && o.ttsProvider)
-      ? pickProvider(o.ttsProvider)
-      : (pickMode(o.mode) === 'byok' ? 'browser' : 'siliconflow');
-    // 旧版只有 voice 字段（硅基流动音色），迁移到 voiceSf
-    var voiceSf = (typeof o.voiceSf === 'string' && o.voiceSf) ? o.voiceSf
-      : ((typeof o.voice === 'string' && o.voice) ? o.voice : 'claire');
+    var mode = pickMode(o.mode);
+    var ttsProvider = pickProvider(o.ttsProvider, mode);
     var voiceOa = (typeof o.voiceOa === 'string' && o.voiceOa) ? o.voiceOa : 'nova';
     return {
-      mode: pickMode(o.mode),
+      mode: mode,
       aiProvider: pickAiProvider(o.aiProvider),
-      sfKey: strField(o.sfKey),
+      dsKey: strField(o.dsKey),
       oaKey: strField(o.oaKey),
       customBase: strField(o.customBase),
       customKey: strField(o.customKey),
       customModel: strField(o.customModel),
       oaModel: strField(o.oaModel) || 'gpt-4o-mini',
-      model: typeof o.model === 'string' && o.model ? o.model : DEFAULT_MODEL,
+      model: pickModel(o.model),
       code: typeof o.code === 'string' ? o.code : '',
       ttsProvider: ttsProvider,
-      voiceSf: voiceSf,
       voiceOa: voiceOa,
-      voice: ttsProvider === 'openai' ? voiceOa : voiceSf,
+      voice: voiceOa,
       ttsOn: o.ttsOn !== false,
       ttsSpeed: (typeof o.ttsSpeed === 'number' && isFinite(o.ttsSpeed))
         ? Math.min(1.3, Math.max(0.7, o.ttsSpeed)) : 0.92
@@ -67,27 +70,25 @@
     if (partial && typeof partial.aiProvider === 'string') {
       next.aiProvider = pickAiProvider(partial.aiProvider);
     }
-    ['sfKey', 'oaKey', 'customBase', 'customKey', 'customModel', 'oaModel'].forEach(function (k) {
+    ['dsKey', 'oaKey', 'customBase', 'customKey', 'customModel', 'oaModel'].forEach(function (k) {
       if (partial && typeof partial[k] === 'string') next[k] = partial[k].trim();
     });
     if (!next.oaModel) next.oaModel = 'gpt-4o-mini';
-    if (partial && typeof partial.model === 'string') next.model = partial.model;
+    if (partial && typeof partial.model === 'string') next.model = pickModel(partial.model);
     if (partial && typeof partial.code === 'string') next.code = partial.code.trim();
     if (partial && typeof partial.ttsProvider === 'string') {
-      next.ttsProvider = pickProvider(partial.ttsProvider);
+      next.ttsProvider = pickProvider(partial.ttsProvider, next.mode);
     }
-    if (partial && typeof partial.voiceSf === 'string' && partial.voiceSf) next.voiceSf = partial.voiceSf;
     if (partial && typeof partial.voiceOa === 'string' && partial.voiceOa) next.voiceOa = partial.voiceOa;
-    if (partial && typeof partial.voice === 'string' && partial.voice) {
-      // voice 视为当前 provider 的音色（兼容旧调用）
-      if (next.ttsProvider === 'openai') next.voiceOa = partial.voice;
-      else next.voiceSf = partial.voice;
+    if (partial && typeof partial.voice === 'string' && partial.voice &&
+        next.ttsProvider === 'openai') {
+      next.voiceOa = partial.voice;   // voice 视为 OpenAI 音色（兼容旧调用）
     }
     if (partial && typeof partial.ttsOn === 'boolean') next.ttsOn = partial.ttsOn;
     if (partial && typeof partial.ttsSpeed === 'number' && isFinite(partial.ttsSpeed)) {
       next.ttsSpeed = Math.min(1.3, Math.max(0.7, partial.ttsSpeed));
     }
-    next.voice = next.ttsProvider === 'openai' ? next.voiceOa : next.voiceSf;
+    next.voice = next.voiceOa;
     try { localStorage.setItem(SKEY, JSON.stringify(next)); } catch (e) {}
     return next;
   }
@@ -269,8 +270,8 @@
       if (!s.customModel) throw new Error('先去「我的」里填自定义模型名');
       return { url: customChatUrl(s.customBase), key: s.customKey, model: s.customModel };
     }
-    if (!s.sfKey) throw new Error('先去「我的」里填硅基流动的 API key');
-    return { url: 'https://api.siliconflow.cn/v1/chat/completions', key: s.sfKey, model: s.model };
+    if (!s.dsKey) throw new Error('先去「我的」里填 DeepSeek 的 API key');
+    return { url: 'https://api.deepseek.com/chat/completions', key: s.dsKey, model: s.model };
   }
 
   function upstreamDetail(data, fallbackText) {
@@ -395,7 +396,7 @@
       });
   }
 
-  /* ---------- AI 语音（硅基流动 CosyVoice2 / OpenAI） ---------- */
+  /* ---------- AI 语音（OpenAI） ---------- */
   var ttsCache = {};   // key: mode|provider|voice|speed|text -> blob URL，本次打开期间有效
   var ttsInflight = {}; // key -> Promise，预合成与点击同句时共享一个请求
   var userInFlight = 0; // 用户主动点击的请求数，预合成要让路
@@ -486,28 +487,19 @@
     });
   }
 
-  var SF_TTS_MODEL = 'FunAudioLLM/CosyVoice2-0.5B';
   var OA_TTS_INSTRUCTIONS = 'Read clearly and naturally, like a friendly English teacher. ' +
     'Slightly slow, with clear pronunciation for a learner.';
 
-  /* 自带 key 模式：浏览器直连语音接口，429 退避重试与后端一致 */
+  /* 自带 key 模式：浏览器直连 OpenAI 语音接口，429 退避重试与后端一致 */
   function fetchTtsDirect(key, text, provider, voice, sp, apiKey) {
-    var isOpenAi = provider === 'openai';
-    var url = isOpenAi ? 'https://api.openai.com/v1/audio/speech'
-                       : 'https://api.siliconflow.cn/v1/audio/speech';
-    var payload = isOpenAi ? {
+    var url = 'https://api.openai.com/v1/audio/speech';
+    var payload = {
       model: 'gpt-4o-mini-tts',
       input: String(text).slice(0, 600),
       voice: voice,
       response_format: 'mp3',
       speed: Math.min(1.3, Math.max(0.7, sp)),
       instructions: OA_TTS_INSTRUCTIONS
-    } : {
-      model: SF_TTS_MODEL,
-      input: String(text).slice(0, 600),
-      voice: SF_TTS_MODEL + ':' + voice,
-      response_format: 'mp3',
-      speed: Math.min(1.3, Math.max(0.7, sp))
     };
     var waits = [6000, 15000, 25000];
     function attempt(n) {
@@ -557,20 +549,15 @@
   function getTts(text, speed, opts) {
     var s = settings();
     var mode = pickMode((opts && opts.mode) || s.mode);
-    var provider = pickProvider((opts && opts.provider) || s.ttsProvider);
-    var voice = (opts && opts.voice) ||
-      (provider === 'openai' ? s.voiceOa : s.voiceSf);
+    var provider = pickProvider((opts && opts.provider) || s.ttsProvider, mode);
+    var voice = (opts && opts.voice) || s.voiceOa;
     var sp = typeof speed === 'number' && isFinite(speed) ? speed : 1;
     var code = (opts && opts.code) || s.code;
     var apiKey = '';
     if (mode === 'byok') {
-      apiKey = provider === 'openai'
-        ? ((opts && opts.oaKey) || s.oaKey)
-        : ((opts && opts.sfKey) || s.sfKey);
+      apiKey = (opts && opts.oaKey) || s.oaKey;
       if (!apiKey) {
-        return Promise.reject(new Error(provider === 'openai'
-          ? '先去「我的」里填 OpenAI 的 API key'
-          : '先去「我的」里填硅基流动的 API key'));
+        return Promise.reject(new Error('先去「我的」里填 OpenAI 的 API key'));
       }
     } else if (!code) {
       return Promise.reject(new Error('先去「我的」里填 AI 访问码'));
@@ -607,10 +594,7 @@
   function ttsCredential(s, opts) {
     var mode = pickMode((opts && opts.mode) || s.mode);
     if (mode === 'byok') {
-      var provider = pickProvider((opts && opts.provider) || s.ttsProvider);
-      return provider === 'openai'
-        ? ((opts && opts.oaKey) || s.oaKey)
-        : ((opts && opts.sfKey) || s.sfKey);
+      return (opts && opts.oaKey) || s.oaKey;
     }
     return (opts && opts.code) || s.code;
   }
@@ -619,7 +603,7 @@
   var prefetchQueue = [];
   var prefetchRunning = false;
   function prefetch(texts, speed) {
-    return;   // 硅基流动 L0 语音 RPM 太低，预合成会吃光额度，已停用
+    return;   // 预合成已停用，避免连发请求吃额度；听过的句子走本地缓存
     var s = settings();
     if (!ttsCredential(s) || !s.ttsOn || !texts || !texts.length) return;
     prefetchQueue = texts.slice(0, 3).map(function (t) { return { text: t, speed: speed }; });

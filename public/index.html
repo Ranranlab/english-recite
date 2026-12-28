@@ -594,7 +594,7 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
         <div class="ai-row" id="aiProviderRow" style="display:none">
           <label for="aiProvider">AI 服务</label>
           <select id="aiProvider">
-            <option value="siliconflow">硅基流动</option>
+            <option value="deepseek">DeepSeek</option>
             <option value="openai">OpenAI</option>
             <option value="custom">自定义接口（OpenAI 兼容）</option>
           </select>
@@ -602,9 +602,8 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
         <div class="ai-row" id="aiModelRow">
           <label for="aiModel">AI 模型</label>
           <select id="aiModel">
-            <option value="deepseek-ai/DeepSeek-V4-Flash">DeepSeek V4-Flash（默认 · 快）</option>
-            <option value="deepseek-ai/DeepSeek-V3.2">DeepSeek V3.2（讲解更细）</option>
-            <option value="Qwen/Qwen3-32B">Qwen3-32B（便宜备选）</option>
+            <option value="deepseek-chat">DeepSeek Chat（默认 · 快）</option>
+            <option value="deepseek-reasoner">DeepSeek Reasoner（思考更深 · 慢）</option>
           </select>
         </div>
         <div class="ai-row" id="aiOaModelRow" style="display:none">
@@ -623,9 +622,9 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
           <label for="aiCustomModel">模型名</label>
           <input id="aiCustomModel" type="text" autocomplete="off" placeholder="如 deepseek-chat">
         </div>
-        <div class="ai-row" id="aiSfKeyRow" style="display:none">
-          <label for="aiSfKey">硅基密钥</label>
-          <input id="aiSfKey" type="password" autocomplete="off" placeholder="siliconflow.cn 控制台「API 密钥」申请">
+        <div class="ai-row" id="aiDsKeyRow" style="display:none">
+          <label for="aiDsKey">DeepSeek 密钥</label>
+          <input id="aiDsKey" type="password" autocomplete="off" placeholder="platform.deepseek.com 的 API keys 申请">
         </div>
         <div class="ai-row" id="aiOaKeyRow" style="display:none">
           <label for="aiOaKey">OpenAI 密钥</label>
@@ -642,22 +641,26 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
         <div class="ai-row">
           <label for="aiTtsProvider">语音服务</label>
           <select id="aiTtsProvider">
-            <option value="browser">浏览器语音（免 key）</option>
-            <option value="siliconflow">硅基流动 CosyVoice</option>
             <option value="openai">OpenAI 高品质</option>
+            <option value="browser">浏览器语音（免 key）</option>
           </select>
         </div>
         <div class="ai-row">
           <label for="aiVoice">朗读音色</label>
           <select id="aiVoice">
-            <option value="claire">Claire（女声 · 默认）</option>
-            <option value="anna">Anna（女声）</option>
-            <option value="bella">Bella（女声）</option>
-            <option value="diana">Diana（女声）</option>
-            <option value="alex">Alex（男声）</option>
-            <option value="benjamin">Benjamin（男声）</option>
-            <option value="charles">Charles（男声）</option>
-            <option value="david">David（男声）</option>
+            <option value="nova">Nova（女声 · 默认）</option>
+            <option value="coral">Coral（女声）</option>
+            <option value="shimmer">Shimmer（女声）</option>
+            <option value="sage">Sage（女声）</option>
+            <option value="onyx">Onyx（男声）</option>
+            <option value="echo">Echo（男声）</option>
+            <option value="ash">Ash（男声）</option>
+            <option value="ballad">Ballad（男声）</option>
+            <option value="alloy">Alloy（中性）</option>
+            <option value="fable">Fable（中性）</option>
+            <option value="verse">Verse（中性）</option>
+            <option value="marin">Marin（中性）</option>
+            <option value="cedar">Cedar（中性）</option>
           </select>
           <button class="voice-trial" id="aiVoiceTrial" type="button">试听</button>
         </div>
@@ -668,7 +671,7 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
         </div>
         <button class="act-btn" id="btnAiTts"><span>朗读用 AI 语音</span><span class="arrow" id="aiTtsState">开</span></button>
         <button class="btn btn-ghost ai-save" id="aiSave">保存 AI 设置</button>
-        <div class="ai-hint" id="aiHint">AI 讲解、生词提取、智能清洗走硅基流动；语音可选 OpenAI。访问码只存在这台设备上。</div>
+        <div class="ai-hint" id="aiHint">AI 讲解、生词提取、智能清洗走 DeepSeek；语音走 OpenAI。访问码只存在这台设备上。</div>
         <button class="act-btn" id="btnExport"><span>导出全部进度（含文章）</span><span class="arrow">↓</span></button>
         <button class="act-btn" id="btnImport"><span>导入进度</span><span class="arrow">↑</span></button>
         <button class="act-btn danger" id="btnReset"><span>清空全部进度</span><span class="arrow">↺</span></button>

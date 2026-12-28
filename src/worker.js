@@ -1,22 +1,16 @@
 /* ============================================================
-   AI 后端：静态资源走 STATIC，/api/ai 转发硅基流动
+   AI 后端：静态资源走 STATIC，/api/ai 转发 DeepSeek 官方 API，
+   /api/tts 转发 OpenAI 语音。
    密钥只放在 Cloudflare 环境变量里：
-     SILICONFLOW_API_KEY  硅基流动 API 密钥（大模型 + CosyVoice 语音）
-     OPENAI_API_KEY       OpenAI API 密钥（可选，高品质语音）
+     DEEPSEEK_API_KEY     DeepSeek API 密钥（大模型）
+     OPENAI_API_KEY       OpenAI API 密钥（语音）
      ACCESS_CODE          访问码，前端请求头 x-access-code 必须一致
    ============================================================ */
 
-var MODELS = [
-  'deepseek-ai/DeepSeek-V4-Flash',
-  'deepseek-ai/DeepSeek-V3.2',
-  'Qwen/Qwen3-32B'
-];
+var MODELS = ['deepseek-chat', 'deepseek-reasoner'];
 var DEFAULT_MODEL = MODELS[0];
-var UPSTREAM = 'https://api.siliconflow.cn/v1/chat/completions';
+var UPSTREAM = 'https://api.deepseek.com/chat/completions';
 var VOCAB_TYPES = ['单词', '词组', '习语', '搭配'];
-var TTS_MODEL = 'FunAudioLLM/CosyVoice2-0.5B';
-var TTS_VOICES = ['alex', 'anna', 'bella', 'benjamin', 'charles', 'claire', 'david', 'diana'];
-var TTS_UPSTREAM = 'https://api.siliconflow.cn/v1/audio/speech';
 var OPENAI_TTS_MODEL = 'gpt-4o-mini-tts';
 var OPENAI_TTS_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova',
                          'onyx', 'sage', 'shimmer', 'verse', 'marin', 'cedar'];
@@ -24,12 +18,8 @@ var OPENAI_TTS_UPSTREAM = 'https://api.openai.com/v1/audio/speech';
 var OPENAI_TTS_INSTRUCTIONS = 'Read clearly and naturally, like a friendly English teacher. ' +
   'Slightly slow, with clear pronunciation for a learner.';
 
-function pickVoice(voice) {
-  return TTS_VOICES.indexOf(voice) >= 0 ? voice : 'claire';
-}
-
 function pickTtsProvider(provider) {
-  return provider === 'openai' ? 'openai' : 'siliconflow';
+  return 'openai';   // 语音只剩 OpenAI，非 openai 的旧值也按 openai 处理
 }
 
 function pickOpenAiVoice(voice) {
@@ -204,7 +194,7 @@ function normalize(task, data) {
 }
 
 async function handleAi(request, env) {
-  if (!env.SILICONFLOW_API_KEY || !env.ACCESS_CODE) {
+  if (!env.DEEPSEEK_API_KEY || !env.ACCESS_CODE) {
     return jsonResponse({ error: 'AI 未配置' }, 503);
   }
   if (request.headers.get('x-access-code') !== env.ACCESS_CODE) {
@@ -232,7 +222,7 @@ async function handleAi(request, env) {
       signal: ctrl.signal,
       headers: {
         'content-type': 'application/json',
-        'authorization': 'Bearer ' + env.SILICONFLOW_API_KEY
+        'authorization': 'Bearer ' + env.DEEPSEEK_API_KEY
       },
       body: JSON.stringify({
         model: pickModel(body.model),
@@ -280,32 +270,24 @@ async function upstreamError(upstream, label) {
   return jsonResponse({ error: label + '（上游 ' + upstream.status + (detail ? '：' + detail : '') + '）' }, 502);
 }
 
-function fetchTtsUpstream(env, text, body, provider) {
+function fetchTtsUpstream(env, text, body) {
   var ctrl = new AbortController();
   var timer = setTimeout(function () { ctrl.abort(); }, 60000);
-  var isOpenAi = provider === 'openai';
-  var payload = isOpenAi ? {
-    model: OPENAI_TTS_MODEL,
-    input: text,
-    voice: pickOpenAiVoice(body.voice),
-    response_format: 'mp3',
-    speed: clampSpeed(body.speed),
-    instructions: OPENAI_TTS_INSTRUCTIONS
-  } : {
-    model: TTS_MODEL,
-    input: text,
-    voice: TTS_MODEL + ':' + pickVoice(body.voice),
-    response_format: 'mp3',
-    speed: clampSpeed(body.speed)
-  };
-  return fetch(isOpenAi ? OPENAI_TTS_UPSTREAM : TTS_UPSTREAM, {
+  return fetch(OPENAI_TTS_UPSTREAM, {
     method: 'POST',
     signal: ctrl.signal,
     headers: {
       'content-type': 'application/json',
-      'authorization': 'Bearer ' + (isOpenAi ? env.OPENAI_API_KEY : env.SILICONFLOW_API_KEY)
+      'authorization': 'Bearer ' + env.OPENAI_API_KEY
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify({
+      model: OPENAI_TTS_MODEL,
+      input: text,
+      voice: pickOpenAiVoice(body.voice),
+      response_format: 'mp3',
+      speed: clampSpeed(body.speed),
+      instructions: OPENAI_TTS_INSTRUCTIONS
+    })
   }).finally(function () { clearTimeout(timer); });
 }
 
@@ -322,23 +304,20 @@ async function handleTts(request, env) {
   } catch (e) {
     return jsonResponse({ error: '请求格式不对' }, 400);
   }
-  var provider = pickTtsProvider(body && body.provider);
-  if (provider === 'openai' && !env.OPENAI_API_KEY) {
+  pickTtsProvider(body && body.provider);
+  if (!env.OPENAI_API_KEY) {
     return jsonResponse({ error: 'OpenAI 语音未配置，去 Cloudflare 加 OPENAI_API_KEY' }, 503);
-  }
-  if (provider === 'siliconflow' && !env.SILICONFLOW_API_KEY) {
-    return jsonResponse({ error: 'AI 未配置' }, 503);
   }
   var text = str(body && body.text, 600).trim();
   if (!text) return jsonResponse({ error: '缺少要朗读的文本' }, 400);
 
   var upstream;
   try {
-    upstream = await fetchTtsUpstream(env, text, body, provider);
+    upstream = await fetchTtsUpstream(env, text, body);
     var waits = [6000, 15000, 25000];
     for (var wi = 0; upstream.status === 429 && wi < waits.length; wi++) {
       await new Promise(function (r) { setTimeout(r, waits[wi]); });
-      upstream = await fetchTtsUpstream(env, text, body, provider);
+      upstream = await fetchTtsUpstream(env, text, body);
     }
   } catch (e) {
     return jsonResponse({ error: '语音服务连接超时，稍后再试' }, 502);
@@ -356,8 +335,7 @@ async function handleTts(request, env) {
 }
 
 export { MODELS, DEFAULT_MODEL, pickModel, extractJson, buildPrompt, normalize,
-         TTS_VOICES, pickVoice, OPENAI_TTS_VOICES, pickOpenAiVoice,
-         pickTtsProvider, clampSpeed };
+         OPENAI_TTS_VOICES, pickOpenAiVoice, pickTtsProvider, clampSpeed };
 
 export default {
   async fetch(request, env) {
