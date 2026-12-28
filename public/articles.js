@@ -422,7 +422,7 @@
     body.querySelectorAll('[data-say]').forEach(function (b) {
       b.addEventListener('click', function (e) {
         e.stopPropagation();
-        speak(b.getAttribute('data-say'), 0.9);
+        speak(b.getAttribute('data-say'), 0.9, b);
       });
     });
     body.scrollTop = prevScroll;
@@ -430,6 +430,14 @@
     document.getElementById('avStart').textContent = due > 0
       ? '开始逐句背诵（' + Math.min(due, BATCH) + '/' + due + '）'
       : '开始逐句背诵';
+    /* 预合成前 5 句，后台串行、失败即停，不抢用户点击 */
+    if (window.AI && window.AI.prefetch) {
+      var first = [];
+      cur.paras.forEach(function (sents) {
+        sents.forEach(function (t) { if (first.length < 5) first.push(t); });
+      });
+      window.AI.prefetch(first, 0.9);
+    }
   }
 
   var ST = { '生': 'new', '半熟': 'half', '熟': 'ok' };
@@ -529,7 +537,7 @@
         '<button class="g3" data-st="熟"><b>熟</b><small>7 天后</small></button>' +
       '</div>';
     document.querySelectorAll('#maskTools [data-say]').forEach(function (b) {
-      b.addEventListener('click', function () { speak(b.getAttribute('data-say'), 0.9); });
+      b.addEventListener('click', function () { speak(b.getAttribute('data-say'), 0.9, b); });
     });
     document.getElementById('asReveal').addEventListener('click', function () {
       ses.revealed = true;
@@ -544,10 +552,16 @@
       document.getElementById('asGrade').classList.add('show');
       var sp = document.querySelectorAll('#asAnswer [data-say]');
       sp.forEach(function (b) {
-        b.addEventListener('click', function () { speak(b.getAttribute('data-say'), 0.9); });
+        b.addEventListener('click', function () { speak(b.getAttribute('data-say'), 0.9, b); });
       });
       bindExplain(sent);
     });
+    /* 预合成当前句 + 接下来几句，点喇叭时大概率已缓存 */
+    if (window.AI && window.AI.prefetch) {
+      window.AI.prefetch(ses.q.slice(ses.i, ses.i + 5).map(function (it) {
+        return ses.a.paras[it.p][it.s];
+      }), 0.9);
+    }
     document.querySelectorAll('#asGrade [data-st]').forEach(function (b) {
       b.addEventListener('click', function () {
         var st = b.getAttribute('data-st');

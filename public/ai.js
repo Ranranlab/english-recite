@@ -88,25 +88,72 @@
 
   /* ---------- AI 语音（CosyVoice2） ---------- */
   var ttsCache = {};   // key: voice|speed|text -> blob URL，本次打开期间有效
+  var ttsInflight = {}; // key -> Promise，预合成与点击同句时共享一个请求
+  var userInFlight = 0; // 用户主动点击的请求数，预合成要让路
 
-  function tts(text, speed) {
-    var s = settings();
-    if (!s.code) {
-      return Promise.reject(new Error('先去「我的」里填 AI 访问码'));
-    }
-    var sp = typeof speed === 'number' && isFinite(speed) ? speed : 1;
-    var key = s.voice + '|' + sp + '|' + text;
-    if (ttsCache[key]) return Promise.resolve(ttsCache[key]);
+  /* IndexedDB 持久缓存：音频 Blob 存本机，关掉重开也不用重新合成 */
+  var IDB_MAX = 300;
+  var idbPromise = null;
+  function idb() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise(function (resolve) {
+      if (!window.indexedDB) { resolve(null); return; }
+      var req;
+      try { req = indexedDB.open('bcz-tts', 1); } catch (e) { resolve(null); return; }
+      req.onupgradeneeded = function () {
+        var store = req.result.createObjectStore('audio', { keyPath: 'key' });
+        store.createIndex('at', 'at');
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { resolve(null); };
+      req.onblocked = function () { resolve(null); };
+    });
+    return idbPromise;
+  }
+  function idbGet(key) {
+    return idb().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        try {
+          var req = db.transaction('audio').objectStore('audio').get(key);
+          req.onsuccess = function () { resolve(req.result && req.result.blob ? req.result.blob : null); };
+          req.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    });
+  }
+  function idbPut(key, blob) {
+    return idb().then(function (db) {
+      if (!db) return;
+      try {
+        var tx = db.transaction('audio', 'readwrite');
+        var store = tx.objectStore('audio');
+        store.put({ key: key, blob: blob, at: Date.now() });
+        var countReq = store.count();
+        countReq.onsuccess = function () {
+          var excess = countReq.result - IDB_MAX;
+          if (excess <= 0) return;
+          var cursorReq = store.index('at').openCursor();
+          cursorReq.onsuccess = function () {
+            var cursor = cursorReq.result;
+            if (cursor && excess > 0) { cursor.delete(); excess--; cursor.continue(); }
+          };
+        };
+      } catch (e) {}
+    });
+  }
+
+  function fetchTts(key, text, voice, sp, code) {
     var ctl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 25000) : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
     return fetch('/api/tts', {
       signal: ctl ? ctl.signal : undefined,
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-access-code': s.code
+        'x-access-code': code
       },
-      body: JSON.stringify({ text: String(text).slice(0, 600), voice: s.voice, speed: sp })
+      body: JSON.stringify({ text: String(text).slice(0, 600), voice: voice, speed: sp })
     }).then(function (res) {
       if (!res.ok) {
         return res.json().catch(function () { return null; }).then(function (data) {
@@ -119,10 +166,73 @@
     }).then(function (blob) {
       if (timer) clearTimeout(timer);
       if (!blob || blob.size < 200) throw new Error('语音服务返回了空音频');
+      idbPut(key, blob);
       var url = URL.createObjectURL(blob);
       ttsCache[key] = url;
       return url;
+    }, function (e) {
+      if (timer) clearTimeout(timer);
+      throw e;
     });
+  }
+
+  /* 取音频：内存 -> IndexedDB -> 网络。同 key 并发只发一个请求。 */
+  function getTts(text, speed, opts) {
+    var s = settings();
+    var code = (opts && opts.code) || s.code;
+    if (!code) return Promise.reject(new Error('先去「我的」里填 AI 访问码'));
+    var voice = (opts && opts.voice) || s.voice;
+    var sp = typeof speed === 'number' && isFinite(speed) ? speed : 1;
+    var key = voice + '|' + sp + '|' + text;
+    if (ttsCache[key]) return Promise.resolve(ttsCache[key]);
+    if (ttsInflight[key]) return ttsInflight[key];
+    var promise = idbGet(key).then(function (blob) {
+      if (blob && blob.size >= 200) {
+        var url = URL.createObjectURL(blob);
+        ttsCache[key] = url;
+        return url;
+      }
+      return fetchTts(key, text, voice, sp, code);
+    });
+    ttsInflight[key] = promise;
+    var clear = function () { if (ttsInflight[key] === promise) delete ttsInflight[key]; };
+    promise.then(clear, clear);
+    return promise;
+  }
+
+  function tts(text, speed, opts) {
+    userInFlight++;
+    var done = function () { userInFlight--; };
+    var promise = getTts(text, speed, opts);
+    promise.then(done, done);
+    return promise;
+  }
+
+  /* 预合成：串行、间隔 300ms、失败立即停本轮（防 429），用户点击优先 */
+  var prefetchQueue = [];
+  var prefetchRunning = false;
+  function prefetch(texts, speed) {
+    var s = settings();
+    if (!s.code || !s.ttsOn || !texts || !texts.length) return;
+    prefetchQueue = texts.slice(0, 5).map(function (t) { return { text: t, speed: speed }; });
+    if (!prefetchRunning) runPrefetch();
+  }
+  function runPrefetch() {
+    prefetchRunning = true;
+    var step = function () {
+      if (!prefetchQueue.length) { prefetchRunning = false; return; }
+      var s = settings();
+      if (!s.code || !s.ttsOn) { prefetchQueue = []; prefetchRunning = false; return; }
+      if (userInFlight > 0) { setTimeout(step, 250); return; }
+      var item = prefetchQueue.shift();
+      getTts(item.text, item.speed).then(function () {
+        setTimeout(step, 300);
+      }, function () {
+        prefetchQueue = [];
+        prefetchRunning = false;
+      });
+    };
+    step();
   }
 
   window.AI = {
@@ -136,6 +246,7 @@
       return call('ask', { selection: selection, sentence: sentence, title: title || '' });
     },
     clean: function (paras) { return call('clean', { paras: paras }); },
-    tts: tts
+    tts: tts,
+    prefetch: prefetch
   };
 })();

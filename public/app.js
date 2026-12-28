@@ -200,31 +200,61 @@ function browserSpeak(text, rate){
 var aiAudio = null;
 var aiSeq = 0;
 var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
-function speak(text, rate){
+var loadingBtn = null;
+function setBtnLoading(btn, on){
+  if (on) {
+    if (loadingBtn && loadingBtn !== btn) loadingBtn.classList.remove('loading');
+    loadingBtn = btn || null;
+    if (btn) btn.classList.add('loading');
+  } else {
+    if (btn) btn.classList.remove('loading');
+    if (!btn || loadingBtn === btn) {
+      if (loadingBtn) loadingBtn.classList.remove('loading');
+      loadingBtn = null;
+    }
+  }
+}
+function speak(text, rate, btnEl, opts){
   if (aiAudio && !aiAudio.paused && !aiAudio.ended) {
     aiSeq++;
     aiAudio.pause();
     try { aiAudio.currentTime = 0; } catch (e) {}
+    setBtnLoading(null, false);
     return;
   }
   var s = window.AI ? window.AI.settings() : null;
-  if (!s || !s.code || !s.ttsOn) { browserSpeak(text, rate); return; }
+  var hasCode = s && (s.code || (opts && opts.code));
+  if (!hasCode || (!s.ttsOn && !(opts && opts.force))) { browserSpeak(text, rate); return; }
   if (HAS_TTS) { try { window.speechSynthesis.cancel(); } catch (e) {} }
   if (!aiAudio) aiAudio = new Audio();
   var seq = ++aiSeq;
-  toast('语音合成中…');
+  setBtnLoading(btnEl || null, true);
+  /* 缓存命中时很快出声，就不弹 toast 闪一下；等超过 600ms 才提醒 */
+  var toastTimer = setTimeout(function(){
+    if (seq === aiSeq) toast('语音合成中…');
+  }, 600);
+  var doneLoading = function(){
+    clearTimeout(toastTimer);
+    if (seq === aiSeq) setBtnLoading(btnEl || null, false);
+  };
   aiAudio.src = SILENT_WAV;
   var unlock = aiAudio.play();
   if (unlock && unlock.catch) unlock.catch(function(){});
-  window.AI.tts(text, rate || 0.92).then(function(url){
-    if (seq !== aiSeq) return;
+  window.AI.tts(text, rate || 0.92, opts).then(function(url){
+    if (seq !== aiSeq) { doneLoading(); return; }
     aiAudio.src = url;
-    aiAudio.onerror = function(){ if (seq === aiSeq) toast('音频播放失败，已用浏览器语音'); browserSpeak(text, rate); };
+    aiAudio.onerror = function(){
+      doneLoading();
+      if (seq === aiSeq) { toast('音频播放失败，已用浏览器语音'); browserSpeak(text, rate); }
+    };
     var played = aiAudio.play();
-    if (played && played.catch) {
-      played.catch(function(){ toast('语音已备好，再点一次播放'); });
-    }
+    if (played && played.then) played.then(doneLoading, function(){
+      doneLoading();
+      if (seq === aiSeq) toast('语音已备好，再点一次播放');
+    });
+    else doneLoading();
   }).catch(function(e){
+    doneLoading();
     if (seq !== aiSeq) return;
     toast((e && e.message ? e.message : 'AI 语音失败') + '，已用浏览器语音');
     browserSpeak(text, rate);
@@ -322,7 +352,7 @@ function renderAll(){
   box.querySelectorAll('[data-say]').forEach(function(b){
     b.addEventListener('click', function(e){
       e.stopPropagation();
-      speak(b.getAttribute('data-say'));
+      speak(b.getAttribute('data-say'), undefined, b);
     });
   });
   document.getElementById('allFoot').textContent = '共 ' + ITEMS.length + ' 条 · 当前显示 ' + list.length + ' 条';
@@ -486,7 +516,7 @@ function bindSes(it){
   document.querySelectorAll('[data-say]').forEach(function(b){
     b.addEventListener('click', function(e){
       e.stopPropagation();
-      speak(b.getAttribute('data-say'));
+      speak(b.getAttribute('data-say'), undefined, b);
     });
   });
   if (ses.mode === 'card') {
@@ -497,7 +527,7 @@ function bindSes(it){
       document.querySelectorAll('#answerBox [data-say]').forEach(function(b){
         b.addEventListener('click', function(e){
           e.stopPropagation();
-          speak(b.getAttribute('data-say'));
+          speak(b.getAttribute('data-say'), undefined, b);
         });
       });
       document.getElementById('btnReveal').style.display = 'none';
@@ -716,6 +746,12 @@ document.getElementById('btnAiTts').addEventListener('click', function(){
   window.AI.saveSettings({ ttsOn: on });
   fillAiSettings();
   toast(on ? '朗读用 AI 语音' : '朗读用浏览器语音');
+});
+document.getElementById('aiVoiceTrial').addEventListener('click', function(){
+  var voice = document.getElementById('aiVoice').value;
+  var code = document.getElementById('aiCode').value.trim();
+  speak('The first follower is what transforms a lone nut into a leader.', 0.92, this,
+        { voice: voice, code: code || undefined, force: true });
 });
 fillAiSettings();
 

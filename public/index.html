@@ -248,6 +248,17 @@ input.art-title-input:focus{outline:none;border-bottom-color:var(--accent)}
 .face .ipa{font-size:13px;margin-top:8px;font-style:italic;color:var(--muted)}
 .speak{background:none;border:0;color:var(--muted);padding:0 0 0 8px;cursor:pointer;vertical-align:middle}
 .speak svg{width:15px;height:15px;fill:currentColor}
+.speak{position:relative}
+.speak.loading{color:var(--accent)}
+.speak.loading svg{opacity:.25}
+.speak.loading::after{content:'';position:absolute;left:50%;top:50%;width:12px;height:12px;
+  margin:-7px 0 0 -2px;border:1.5px solid var(--line);border-top-color:var(--accent);
+  border-radius:50%;animation:speakSpin .7s linear infinite}
+@keyframes speakSpin{to{transform:rotate(360deg)}}
+.voice-trial{flex:0 0 auto;background:none;border:1px solid var(--line);color:var(--ink2);
+  font-family:var(--sans);font-size:12.5px;letter-spacing:.1em;padding:7px 14px;
+  border-radius:999px;cursor:pointer;position:relative}
+.voice-trial.loading{color:var(--accent);border-color:var(--accent);opacity:.75}
 .hint{margin-top:26px;font-family:var(--serif);font-size:15.5px;line-height:2.1;color:var(--ink2)}
 .hint .blank{display:inline-block;border-bottom:1px solid var(--faint);min-width:70px;color:transparent}
 .answer{animation:rise .3s ease}
@@ -594,6 +605,7 @@ mark.note-hl{background:#F3E3B8;color:var(--ink);border-radius:3px;padding:0 2px
             <option value="charles">Charles（男声）</option>
             <option value="david">David（男声）</option>
           </select>
+          <button class="voice-trial" id="aiVoiceTrial" type="button">试听</button>
         </div>
         <button class="act-btn" id="btnAiTts"><span>朗读用 AI 语音</span><span class="arrow" id="aiTtsState">开</span></button>
         <button class="btn btn-ghost ai-save" id="aiSave">保存 AI 设置</button>
