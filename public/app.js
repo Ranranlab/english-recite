@@ -240,8 +240,8 @@ function speak(text, rate, btnEl, opts){
   else if (opts && typeof opts.speed === 'number') rate = opts.speed;
   else if (s && typeof s.ttsSpeed === 'number') rate = s.ttsSpeed;
   var hasCred = s && window.AI.ttsCredential(s, opts);
-  if (!hasCred || (!s.ttsOn && !(opts && opts.force))) {
-    if (!hasCred && s && s.mode === 'byok') toast('没填语音 key，先用浏览器语音');
+  var ttsProv = (opts && opts.provider) || (s && s.ttsProvider);
+  if (ttsProv === 'browser' || !hasCred || (!s.ttsOn && !(opts && opts.force))) {
     browserSpeak(text, rate); return;
   }
   if (HAS_TTS) { try { window.speechSynthesis.cancel(); } catch (e) {} }
@@ -739,6 +739,7 @@ document.getElementById('btnReset').addEventListener('click', function(){
 
 /* ---------- AI 设置 ---------- */
 var AI_VOICES = {
+  browser: [['system', '系统语音']],
   siliconflow: [
     ['claire', 'Claire（女声 · 默认）'], ['anna', 'Anna（女声）'],
     ['bella', 'Bella（女声）'], ['diana', 'Diana（女声）'],
@@ -756,7 +757,7 @@ var AI_VOICES = {
   ]
 };
 /* 两个服务各记一个未保存的音色选择，来回切换不丢 */
-var aiVoiceDraft = { siliconflow: 'claire', openai: 'nova' };
+var aiVoiceDraft = { browser: 'system', siliconflow: 'claire', openai: 'nova' };
 function renderAiVoiceOptions(provider, selected){
   var voice = document.getElementById('aiVoice');
   if (!voice) return;
@@ -823,21 +824,29 @@ function fillAiSettings(){
   if (ttsState) ttsState.textContent = s.ttsOn ? '开' : '关';
   syncAiSettingsUI();
 }
-document.getElementById('aiMode').addEventListener('change', syncAiSettingsUI);
+document.getElementById('aiMode').addEventListener('change', function(){
+  /* 切到自带 key 且还没填任何语音 key：默认浏览器语音，免 key 先能用 */
+  if (this.value === 'byok' &&
+      !document.getElementById('aiSfKey').value.trim() &&
+      !document.getElementById('aiOaKey').value.trim()) {
+    document.getElementById('aiTtsProvider').value = 'browser';
+    renderAiVoiceOptions('browser', 'system');
+  }
+  syncAiSettingsUI();
+});
 document.getElementById('aiProvider').addEventListener('change', syncAiSettingsUI);
 document.getElementById('aiTtsProvider').addEventListener('change', function(){
-  var provider = this.value === 'openai' ? 'openai' : 'siliconflow';
+  var provider = this.value;
   renderAiVoiceOptions(provider, aiVoiceDraft[provider]);
   syncAiSettingsUI();
 });
 document.getElementById('aiVoice').addEventListener('change', function(){
   var provider = document.getElementById('aiTtsProvider').value;
-  aiVoiceDraft[provider === 'openai' ? 'openai' : 'siliconflow'] = this.value;
+  aiVoiceDraft[provider] = this.value;
 });
 document.getElementById('aiSave').addEventListener('click', function(){
   if (!window.AI) return;
-  var provider = document.getElementById('aiTtsProvider').value === 'openai'
-    ? 'openai' : 'siliconflow';
+  var provider = document.getElementById('aiTtsProvider').value;
   aiVoiceDraft[provider] = document.getElementById('aiVoice').value;
   window.AI.saveSettings({
     mode: document.getElementById('aiMode').value,
@@ -868,8 +877,7 @@ document.getElementById('aiSpeed').addEventListener('input', function(){
   document.getElementById('aiSpeedVal').textContent = Number(this.value).toFixed(2) + '×';
 });
 document.getElementById('aiVoiceTrial').addEventListener('click', function(){
-  var provider = document.getElementById('aiTtsProvider').value === 'openai'
-    ? 'openai' : 'siliconflow';
+  var provider = document.getElementById('aiTtsProvider').value;
   var voice = document.getElementById('aiVoice').value;
   var code = document.getElementById('aiCode').value.trim();
   speak('The first follower is what transforms a lone nut into a leader.', 0.92, this,

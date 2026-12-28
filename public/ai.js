@@ -14,7 +14,8 @@
   var CACHE_MAX = 200;
 
   function pickProvider(provider) {
-    return provider === 'openai' ? 'openai' : 'siliconflow';
+    return provider === 'openai' ? 'openai'
+      : (provider === 'browser' ? 'browser' : 'siliconflow');
   }
 
   function pickMode(mode) {
@@ -32,7 +33,9 @@
   function settings() {
     var o = {};
     try { o = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) {}
-    var ttsProvider = pickProvider(o.ttsProvider);
+    var ttsProvider = (typeof o.ttsProvider === 'string' && o.ttsProvider)
+      ? pickProvider(o.ttsProvider)
+      : (pickMode(o.mode) === 'byok' ? 'browser' : 'siliconflow');
     // 旧版只有 voice 字段（硅基流动音色），迁移到 voiceSf
     var voiceSf = (typeof o.voiceSf === 'string' && o.voiceSf) ? o.voiceSf
       : ((typeof o.voice === 'string' && o.voice) ? o.voice : 'claire');
