@@ -24,7 +24,8 @@ html[data-theme="raingarden"]{
   mask-image:radial-gradient(ellipse 60% 57%,black 66%,transparent);
 }
 [data-theme="raingarden"] .phases::before{
-  width:86px;background-image:url("./art/rain/ripples.webp");background-position:50% 56%;
+  width:132px;background-image:url("./art/rain/hydrangea-tape.webp");background-position:50% 53%;
+  mask-image:radial-gradient(ellipse 66% 66%,black 72%,transparent);
 }
 [data-theme="raingarden"] .divider::before{
   width:72px;background-image:url("./art/rain/seedling.webp");
