@@ -446,6 +446,7 @@ function withSecurityHeaders(response) {
   var ct = response.headers.get('content-type') || '';
   if (ct.indexOf('text/html') < 0) return response;
   var headers = new Headers(response.headers);
+  headers.set('cache-control', 'no-cache');
   headers.set('content-security-policy', CSP);
   headers.set('x-content-type-options', 'nosniff');
   return new Response(response.body, {

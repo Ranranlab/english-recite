@@ -1270,6 +1270,8 @@ window.VOCAB = {
 };
 
 /* 启动 */
+var appVersion = document.getElementById('appVersion');
+if (appVersion) appVersion.textContent = 'Recite · v62';
 renderFilters();
 renderGrammar();
 renderAllTabs();
@@ -1277,6 +1279,6 @@ applyHash();
 window.addEventListener('hashchange', applyHash);
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function(){
-    navigator.serviceWorker.register('./sw.js').catch(function(){});
+    navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).catch(function(){});
   });
 }

@@ -54,7 +54,7 @@
 .review-front>:last-child{margin-bottom:auto}
 .review-front .recall-cn{
   font-family:"Recall Song","Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;
-  font-weight:400;font-synthesis:none;letter-spacing:.04em;line-height:1.55;
+  font-size:min(1em,18px);font-weight:400;font-synthesis:none;letter-spacing:.04em;line-height:1.55;
   text-wrap:balance;line-break:strict;
 }
 .review-front .word{font-weight:500}

@@ -1,10 +1,10 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v61';
+var CACHE = 'bcz-v62';
 var ASSETS = [
   './art/stars.webp', './art/dream.webp', './art/garden.webp',
-  './today.css?v=57', './review.css?v=61', './fonts/recite-song.woff', './fonts/recall-song.woff',
+  './today.css?v=57', './review.css?v=62', './fonts/recite-song.woff', './fonts/recall-song.woff',
   './art/peek.webp', './art/sun-watercolor.png', './art/moon-mask.svg',
-  './', './index.html', './data.js', './ai.js?v=58', './notes.js', './app.js?v=61', './articles.js', './sync.js',
+  './', './index.html', './data.js', './ai.js?v=58', './notes.js', './app.js?v=62', './articles.js', './sync.js',
   './manifest.json?v=54', './apple-touch-icon.png', './icon-192.png?v=54', './icon-512.png?v=54',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js',
   './fonts/eb-garamond-latin-400-normal.woff2',
@@ -21,7 +21,9 @@ var ASSETS = [
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
-      return c.addAll(ASSETS).catch(function () {});
+      return c.addAll(ASSETS.map(function (path) {
+        return new Request(path, {cache:'no-cache'});
+      }));
     }).then(function () { return self.skipWaiting(); })
   );
 });
@@ -29,7 +31,7 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; })
+      return Promise.all(keys.filter(function (k) { return k.indexOf('bcz-v') === 0 && k !== CACHE; })
         .map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
@@ -41,9 +43,11 @@ self.addEventListener('fetch', function (e) {
 
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
+      fetch(req, {cache:'no-cache'}).then(function (res) {
+        if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { return c.put('./index.html', copy); });
+        }
         return res;
       }).catch(function () {
         return caches.match('./index.html').then(function (r) { return r || caches.match('./'); });
@@ -56,7 +60,7 @@ self.addEventListener('fetch', function (e) {
   var path = new URL(req.url).pathname;
   if (/\.(js|css|html|json)$/.test(path)) {
     e.respondWith(
-      fetch(req).then(function (res) {
+      fetch(req, {cache:'no-cache'}).then(function (res) {
         if (res && res.status === 200 && res.type === 'basic') {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); });
