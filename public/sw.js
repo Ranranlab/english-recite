@@ -1,10 +1,10 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v63';
+var CACHE = 'bcz-v64';
 var ASSETS = [
   './art/stars.webp', './art/dream.webp', './art/garden.webp',
-  './today.css?v=63', './review.css?v=62', './fonts/recite-song.woff', './fonts/recall-song.woff',
-  './art/peek.webp', './art/sun-watercolor.png', './art/moon-mask.svg',
-  './', './index.html', './data.js', './ai.js?v=58', './notes.js', './app.js?v=63', './articles.js', './sync.js',
+  './today.css?v=64', './review.css?v=62', './fonts/recite-song.woff', './fonts/recall-song.woff',
+  './art/peek.webp', './art/sun-watercolor.png', './art/moon-vine.webp',
+  './', './index.html', './data.js', './ai.js?v=58', './notes.js', './app.js?v=64', './articles.js', './sync.js',
   './manifest.json?v=54', './apple-touch-icon.png', './icon-192.png?v=54', './icon-512.png?v=54',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js',
   './fonts/eb-garamond-latin-400-normal.woff2',

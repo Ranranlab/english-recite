@@ -47,7 +47,7 @@
 [data-theme="sunroom"] #heroImg[data-scene="3"]{transform:translate(-1%,.5%) scale(.925)}
 [data-theme="sunroom"] #heroImg[data-scene="4"]{transform:translate(.6%,.5%)}
 [data-theme="sunroom"] #heroImg[data-scene="5"]{transform:translate(-2.2%,.8%) scale(1.025)}
-/* 夜景底部沿窗台淡出，灯光和纸色延伸到页面背景。 */
+/* 保留完整窗台和摆件，仅将夜色底纹与页面混合。 */
 [data-theme="moonroom"] .art-hero{
   --light-x:79%;
   --light-alpha:.15;
@@ -68,13 +68,30 @@
   --light-alpha:.07;
 }
 [data-theme="moonroom"] #heroImg{
-  --feather:radial-gradient(ellipse 90% 51% at 49% 42%,#000 79%,rgba(0,0,0,.94) 84%,rgba(0,0,0,.42) 93%,transparent 98%);
-  --edges:url("./art/moon-mask.svg"),var(--feather);
-  -webkit-mask-image:var(--edges);
-  -webkit-mask-composite:source-in;
-  mask-image:var(--edges);
-  mask-composite:intersect;
   mix-blend-mode:lighten;
+}
+/* 写字场景是散页和信篮，没有窗台。 */
+[data-theme="moonroom"] .art-hero:has(#heroImg[data-scene]:where(:not([data-scene="3"])))::after{
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  width:41%;
+  aspect-ratio:3;
+  top:86%;
+  left:6%;
+  background:url("./art/moon-vine.webp") center/contain no-repeat;
+  opacity:.88;
+}
+[data-theme="moonroom"] .art-hero:has(#heroImg[data-scene="4"])::after{
+  top:88.5%;
+  left:4%;
+}
+[data-theme="moonroom"] .art-hero:has(#heroImg[data-scene="5"])::after{
+  left:9%;
+}
+[data-theme="moonroom"] .art-hero:has(#heroImg[data-scene="2"])::after{
+  left:56%;
+  transform:scaleX(-1);
 }
 .ornament{display:grid;grid-template-rows:100%;place-items:center}
 /* 同一张透明水彩图，上半是麦穗，下半是分隔线。 */
