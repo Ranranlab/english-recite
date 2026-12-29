@@ -1,5 +1,5 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v46';
+var CACHE = 'bcz-v48';
 var ASSETS = [
   './', './index.html', './data.js', './ai.js', './notes.js', './app.js', './articles.js',
   './manifest.json', './icon-192.png', './icon-512.png',
@@ -10,7 +10,9 @@ var ASSETS = [
   './fonts/eb-garamond-latin-600-normal.woff2',
   './art/hero.jpg', './art/pot.jpg', './decor-art.js',
   './bunny-art-1.js', './bunny-art-2.js', './bunny-art-3.js',
-  './bunny-art-4.js', './bunny-art-5.js'
+  './bunny-art-4.js', './bunny-art-5.js',
+  './moon-art-1.js', './moon-art-2.js', './moon-art-3.js',
+  './moon-art-4.js', './moon-art-5.js', './moon-decor.js'
 ];
 
 self.addEventListener('install', function (e) {

@@ -751,19 +751,37 @@
    用法：html 里放 window.DECOR_LAZY.img('teacup','done-art')，
    渲染后调 window.DECOR_LAZY.hydrate(container)，加载完自动赋 src。 */
 window.DECOR_LAZY = (function () {
-  var loading = null;
+  var loading = {};   /* 'sun'|'moon' -> Promise<decor map> */
+  function isMoon() {
+    return document.documentElement.getAttribute('data-theme') === 'moonroom';
+  }
   function load() {
-    if (window.DECOR) return Promise.resolve(window.DECOR);
-    if (!loading) {
-      loading = new Promise(function (resolve) {
+    var moon = isMoon();
+    var kind = moon ? 'moon' : 'sun';
+    var have = moon ? window.MOON_DECOR : window.DECOR;
+    if (have) return Promise.resolve(have);
+    if (!loading[kind]) {
+      loading[kind] = new Promise(function (resolve) {
         var sc = document.createElement('script');
-        sc.src = './decor-art.js';
-        sc.onload = function () { resolve(window.DECOR || {}); };
+        sc.src = moon ? './moon-decor.js' : './decor-art.js';
+        sc.onload = function () { resolve((moon ? window.MOON_DECOR : window.DECOR) || {}); };
         sc.onerror = function () { resolve({}); };
         document.head.appendChild(sc);
       });
     }
-    return loading;
+    return loading[kind];
+  }
+  function hydrate(root) {
+    var scope = root || document;
+    var imgs = scope.querySelectorAll ? scope.querySelectorAll('img[data-decor]') : [];
+    if (!imgs.length) return;
+    load().then(function (decor) {
+      imgs.forEach(function (im) {
+        var src = decor[im.getAttribute('data-decor')];
+        if (src) { im.src = src; im.style.visibility = ''; }
+        else if (!im.getAttribute('src')) im.remove();
+      });
+    });
   }
   return {
     img: function (key, cls) {
@@ -772,17 +790,8 @@ window.DECOR_LAZY = (function () {
       var c = String(cls || '').replace(/[^A-Za-z0-9_ -]/g, '');
       return '<img class="' + c + '" data-decor="' + k + '" alt="" style="visibility:hidden">';
     },
-    hydrate: function (root) {
-      var scope = root || document;
-      var imgs = scope.querySelectorAll ? scope.querySelectorAll('img[data-decor]') : [];
-      if (!imgs.length) return;
-      load().then(function (decor) {
-        imgs.forEach(function (im) {
-          var src = decor[im.getAttribute('data-decor')];
-          if (src) { im.src = src; im.style.visibility = ''; }
-          else im.remove();
-        });
-      });
-    }
+    hydrate: hydrate,
+    /* 主题切换后把已渲染的小物换成对应套 */
+    refresh: function () { hydrate(document); }
   };
 })();

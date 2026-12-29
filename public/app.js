@@ -1,3 +1,41 @@
+/* ============ 主题皮肤 ============
+   SUNROOM 阳光房（浅）/ MOONROOM 月光书房（深）/ 雾蓝 / 抹茶 / 跟随系统（默认）
+   存储 bcz_theme = auto|sunroom|mist|matcha|moonroom；旧值 cream→sunroom、night→moonroom */
+var THEME_BG = { sunroom: '#FDF9F1', mist: '#F2F5F8', matcha: '#F4F7EE', moonroom: '#24313A' };
+var themePref = 'auto';
+var themeEffective = 'sunroom';
+var darkMq = null;
+try { darkMq = window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) {}
+function resolveTheme(pref) {
+  if (pref === 'auto') return (darkMq && darkMq.matches) ? 'moonroom' : 'sunroom';
+  return THEME_BG[pref] ? pref : 'sunroom';
+}
+function applyTheme(pref, save) {
+  if (pref === 'cream') pref = 'sunroom';
+  if (pref === 'night') pref = 'moonroom';
+  if (pref !== 'auto' && !THEME_BG[pref]) pref = 'auto';
+  themePref = pref;
+  themeEffective = resolveTheme(pref);
+  document.documentElement.setAttribute('data-theme', themeEffective);
+  document.documentElement.setAttribute('data-theme-pref', pref);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', THEME_BG[themeEffective]);
+  var btns = document.querySelectorAll('[data-theme-option]');
+  for (var i = 0; i < btns.length; i++)
+    btns[i].classList.toggle('on', btns[i].getAttribute('data-theme-option') === pref);
+  if (save) { try { localStorage.setItem('bcz_theme', pref); } catch (e) {} }
+  if (window.__onThemeChange) window.__onThemeChange(themeEffective);
+  return themeEffective;
+}
+applyTheme((function () {
+  try { return localStorage.getItem('bcz_theme') || 'auto'; } catch (e) { return 'auto'; }
+})(), false);
+if (darkMq) {
+  var onSysChange = function () { if (themePref === 'auto') applyTheme('auto', false); };
+  if (darkMq.addEventListener) darkMq.addEventListener('change', onSysChange);
+  else if (darkMq.addListener) darkMq.addListener(onSysChange);
+}
+
 /* ============ 数据与状态 ============ */
 var DATA = window.BCZ_DATA;
 var GRAM = DATA.grammar;
@@ -964,7 +1002,19 @@ document.getElementById('aiVoiceTrial').addEventListener('click', function(){
 });
 fillAiSettings();
 
-/* 首页兔子：每次打开轮换一个动作，不与上次重复 */
+/* 主题切换 */
+(function () {
+  var row = document.getElementById('themeRow');
+  if (!row) return;
+  row.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-theme-option]') : null;
+    if (btn) applyTheme(btn.getAttribute('data-theme-option'), true);
+  });
+  applyTheme(themePref, false);
+})();
+
+/* 首页兔子：每次打开轮换一个动作，不与上次重复；
+   阳光房/雾蓝/抹茶用日间图，月光书房用夜景图，切换主题时同一动作换套 */
 (function(){
   var img = document.getElementById('heroImg');
   if (!img) return;
@@ -972,11 +1022,46 @@ fillAiSettings();
   try { last = parseInt(localStorage.getItem('bcz_bunny_last') || '0', 10) || 0; } catch (e) {}
   var n = 1 + Math.floor(Math.random() * 5);
   if (n === last) n = n % 5 + 1;
-  var sc = document.createElement('script');
-  sc.src = './bunny-art-' + n + '.js';
-  sc.onload = function () { if (window.BUNNY_ART_ONE) img.src = window.BUNNY_ART_ONE; };
-  document.head.appendChild(sc);
   try { localStorage.setItem('bcz_bunny_last', String(n)); } catch (e) {}
+  var cache = {};   /* 'sun'|'moon' -> data URI */
+  var token = 0;
+  function loadHero(moon) {
+    var kind = moon ? 'moon' : 'sun';
+    var my = ++token;
+    if (cache[kind]) { img.src = cache[kind]; return; }
+    var sc = document.createElement('script');
+    sc.src = './' + (moon ? 'moon-art-' : 'bunny-art-') + n + '.js';
+    sc.onload = function () {
+      var src = moon ? window.MOON_ART_ONE : window.BUNNY_ART_ONE;
+      if (src) { cache[kind] = src; if (my === token) img.src = src; }
+    };
+    document.head.appendChild(sc);
+  }
+  /* MOONROOM 装饰件（月相/分隔线/角落藤蔓）：进月光书房才懒加载 moon-decor.js */
+  var ornLoaded = false;
+  function loadOrn() {
+    if (ornLoaded || !document.querySelector('img[data-orn]')) return;
+    var fill = function () {
+      ornLoaded = true;
+      var imgs = document.querySelectorAll('img[data-orn]');
+      for (var i = 0; i < imgs.length; i++) {
+        var src = window.MOON_ORN && window.MOON_ORN[imgs[i].getAttribute('data-orn')];
+        if (src) imgs[i].src = src;
+      }
+    };
+    if (window.MOON_ORN) { fill(); return; }
+    var sc = document.createElement('script');
+    sc.src = './moon-decor.js';
+    sc.onload = fill;
+    document.head.appendChild(sc);
+  }
+  function syncArt(effective) {
+    loadHero(effective === 'moonroom');
+    if (effective === 'moonroom') loadOrn();
+    if (window.DECOR_LAZY && window.DECOR_LAZY.refresh) window.DECOR_LAZY.refresh();
+  }
+  window.__onThemeChange = syncArt;
+  syncArt(themeEffective);
 })();
 
 /* ---------- 自定义词条对外 ---------- */
