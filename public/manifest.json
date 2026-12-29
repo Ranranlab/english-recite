@@ -1,6 +1,6 @@
 {
-  "name": "30 天英语背诵",
-  "short_name": "背诵",
+  "name": "Recite",
+  "short_name": "Recite",
   "description": "TED 演讲精读词条随身背诵：今日复习、翻转卡片、拼写自测。",
   "lang": "zh-CN",
   "start_url": "./",
