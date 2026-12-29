@@ -5,7 +5,7 @@
   font-display:swap;
 }
 #tab-today{
-  --serif:"EB Garamond","Recite Song","Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;
+  --serif:"EB Garamond","Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;
   --sans:var(--serif);
   font-family:var(--serif);
   padding-top:14px;
