@@ -418,8 +418,9 @@
   /* ---------------- 列表 ---------------- */
   function renderList() {
     var box = document.getElementById('artList');
+    document.getElementById('libraryArt').hidden = !store.arts.length;
     if (!store.arts.length) {
-      box.innerHTML = '<div class="empty">' + window.DECOR_LAZY.img('letters') +
+      box.innerHTML = '<div class="empty">' + window.DECOR_LAZY.img('articles') +
         '<b>还没有导入文章</b>' +
         '点右上角「＋ 导入」，把 PDF 拖进来或直接粘贴正文，' +
         '我会抠掉页眉页脚、把断行接回去，再按句拆好。</div>';
@@ -460,6 +461,7 @@
   function renderHomeEntry() {
     var box = document.getElementById('homeArt');
     if (!box) return;
+    document.getElementById('libraryArt').hidden = !store.arts.length;
     if (!store.arts.length) {
       box.innerHTML = '<div class="card art-card" id="homeArtGo">' +
         '<h4>导入一篇文章开始背</h4>' +
@@ -884,13 +886,13 @@
     document.getElementById('asProgress').style.width = '100%';
     document.getElementById('asBody').innerHTML =
       '<div class="done">' +
-        '<div class="badge-ok">' + CHECK_SVG + '</div>' +
+        window.DECOR_LAZY.img('reading','done-art') +
         '<h2>这一轮背完了</h2>' +
         '<p>本篇共 ' + artStats(ses.a).total + ' 句' + (rest ? '，还有 ' + rest + ' 句到期' : '，全部过关') + '</p>' +
         '<div class="nums">' +
-          '<div><b style="color:var(--red)">' + s['生'] + '</b><span>生</span></div>' +
+          '<div><b style="color:var(--accent)">' + s['生'] + '</b><span>生</span></div>' +
           '<div><b style="color:var(--amber)">' + s['半熟'] + '</b><span>半熟</span></div>' +
-          '<div><b style="color:var(--primary)">' + s['熟'] + '</b><span>熟</span></div>' +
+          '<div><b style="color:var(--sage)">' + s['熟'] + '</b><span>熟</span></div>' +
         '</div>' +
         '<div class="acts">' +
           '<button class="btn btn-ghost" id="asDoneBack" style="flex:1">返回目录</button>' +
@@ -898,6 +900,7 @@
         '</div>' +
       '</div>';
     document.getElementById('asFoot').innerHTML = '';
+    window.DECOR_LAZY.hydrate(document.getElementById('asBody'));
     document.getElementById('asDoneBack').addEventListener('click', closeSes);
     document.getElementById('asDoneNext').addEventListener('click', function () {
       var a = ses.a;

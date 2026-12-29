@@ -790,17 +790,50 @@
 })();
 
 /* ---------- 小物插画懒加载（decor-art.js 约 400KB，不阻塞首屏） ----------
-   用法：html 里放 window.DECOR_LAZY.img('teacup','done-art')，
+   用法：html 里放 window.DECOR_LAZY.img('spell','done-art')，
    渲染后调 window.DECOR_LAZY.hydrate(container)，加载完自动赋 src。 */
 window.DECOR_LAZY = (function () {
   var loading = {};   /* 'sun'|'moon' -> Promise<decor map> */
+  // 每次打开轮换一次，同一次使用中筛选、返回或切换主题都保留序号。
+  var turn = 0;
+  try {
+    turn = (Number(localStorage.getItem('bcz_decor_turn')) >>> 0) % 6;
+    localStorage.setItem('bcz_decor_turn', String(turn + 1));
+  } catch (e) {}
+  var slots = {
+    library: ['books','letters'],
+    articles: ['basket','books','letters'],
+    search: ['teacup','books'],
+    unmatched: ['succulent','fern'],
+    notes: ['forgetmenot','vase','daisy'],
+    grammar: ['letters','ivy'],
+    progress: ['lemon','fern','daisy'],
+    cleared: ['basket','vase'],
+    spell: ['daisy','teacup','lemon'],
+    review: ['basket','candle','forgetmenot'],
+    reading: ['books','teacup','vase']
+  };
+  var moonSlots = {
+    progress: ['candle','pot','ivy'],
+    search: ['books','teacup'],
+    articles: ['letters','basket','books'],
+    notes: ['vase','daisy','forgetmenot'],
+    spell: ['teacup','lemon','daisy'],
+    review: ['candle','forgetmenot','basket'],
+    reading: ['vase','books','teacup']
+  };
+  var rainSlots = {
+    articles: ['seedpacket','letters','books'],
+    notes: ['gardenjar','forgetmenot','vase'],
+    progress: ['hydrangea','wateringcan','fern'],
+    cleared: ['gardenjar','basket'],
+    spell: ['lemon','daisy','teacup'],
+    review: ['wateringcan','basket','hydrangea'],
+    reading: ['candle','books','gardenjar']
+  };
   function load(theme) {
     if (theme === 'raingarden') {
-      var rain = {};
-      ['teacup', 'candle', 'letters', 'vase'].forEach(function (name) {
-        rain[name] = './art/rain/' + name + '.webp';
-      });
-      return Promise.resolve(rain);
+      return Promise.resolve(null);
     }
     var moon = theme === 'moonroom';
     var kind = moon ? 'moon' : 'sun';
@@ -811,7 +844,7 @@ window.DECOR_LAZY = (function () {
         var sc = document.createElement('script');
         sc.src = moon ? './moon-decor.js' : './decor-art.js';
         sc.onload = function () { resolve((moon ? window.MOON_DECOR : window.DECOR) || {}); };
-        sc.onerror = function () { resolve({}); };
+        sc.onerror = function () { delete loading[kind]; resolve({}); };
         document.head.appendChild(sc);
       });
     }
@@ -822,12 +855,18 @@ window.DECOR_LAZY = (function () {
     var imgs = scope.querySelectorAll ? scope.querySelectorAll('img[data-decor]') : [];
     if (!imgs.length) return;
     var theme = document.documentElement.dataset.theme;
+    if (!theme) return; // 主题初始化后由 refresh 统一加载。
+    var overrides = theme === 'raingarden' ? rainSlots : theme === 'moonroom' ? moonSlots : {};
     load(theme).then(function (decor) {
       if (document.documentElement.dataset.theme !== theme) return;
       imgs.forEach(function (im) {
-        var src = decor[im.getAttribute('data-decor')];
+        var slot = im.dataset.decor;
+        var pool = overrides[slot] || slots[slot];
+        if (!Array.isArray(pool)) return;
+        var name = pool[turn % pool.length];
+        var src = decor ? decor[name] : './art/rain/' + name + '.webp';
         if (src) { im.src = src; im.style.visibility = ''; }
-        else if (!im.getAttribute('src')) im.remove();
+        else im.removeAttribute('src');
       });
     });
   }

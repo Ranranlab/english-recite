@@ -391,7 +391,7 @@ function speak(text, rate, btnEl, opts){
     browserSpeak(text, rate);
   });
 }
-var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
+
 var SPEAK_SVG = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 1-2 3.7V8.3a4.5 4.5 0 0 1 2 3.7zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
 
 /* ============ 页面渲染 ============ */
@@ -422,7 +422,8 @@ function renderToday(){
 
   var box = document.getElementById('queueList');
   if (!due.length) {
-    box.innerHTML = '<div class="queue-item"><span class="qt" style="color:var(--muted)">已全部复习完毕</span></div>';
+    box.innerHTML = '<div class="quiet-state">' + window.DECOR_LAZY.img('cleared') + '已全部复习完毕</div>';
+    window.DECOR_LAZY.hydrate(box);
   } else {
     box.innerHTML = due.slice(0, 6).map(function(id){
       var it = MAP[id], r = S.items[id];
@@ -440,7 +441,7 @@ function renderToday(){
     : '';
   var done = S.log[today()] || 0;
   document.getElementById('todayFoot').innerHTML = done
-    ? '今天已经背了 <b style="color:var(--primary)">' + done + '</b> 条'
+    ? '今天已经背了 <b style="color:var(--sage)">' + done + '</b> 条'
     : '生词 1 天后复习 · 半熟 3 天 · 熟 7 天起，连续答熟越拉越长';
   if (window.ART) window.ART.renderHomeEntry();
 }
@@ -466,7 +467,8 @@ function renderAll(){
   var list = ITEMS.filter(matches);
   var box = document.getElementById('allList');
   if (!list.length) {
-    box.innerHTML = '<div class="queue-item"><span class="qt" style="color:var(--muted)">没有匹配的词条</span></div>';
+    box.innerHTML = '<div class="quiet-state">' + window.DECOR_LAZY.img('unmatched') + '没有匹配的词条</div>';
+    window.DECOR_LAZY.hydrate(box);
   } else {
     box.innerHTML = list.map(function(it){
       var r = S.items[it.id];
@@ -497,7 +499,7 @@ function renderAll(){
 }
 function renderGrammar(){
   var g = GRAM;
-  var html = '<div class="card g-card">' +
+  var html = '<div class="card g-card">' + window.DECOR_LAZY.img('grammar','grammar-art') +
     '<h3>' + esc(g.title) + '</h3>' +
     '<p class="intro">' + esc(g.intro) + '</p>' +
     g.rows.map(function(r){
@@ -513,18 +515,19 @@ function renderGrammar(){
   html += '<div class="tipbox">一句话记法：' + esc(g.tip) + '</div>';
   html += '<div class="foot">配套词条：50,000-word、30-day、1,667 都在「全部」里</div>';
   document.getElementById('grammarBox').innerHTML = html;
+  window.DECOR_LAZY.hydrate(document.getElementById('grammarBox'));
 }
 function renderMe(){
   var c = counts();
   var total = ITEMS.length;
   var bar = document.getElementById('distBar');
-  bar.innerHTML = '<i style="width:' + (c['生'] / total * 100) + '%;background:var(--red)"></i>' +
+  bar.innerHTML = '<i style="width:' + (c['生'] / total * 100) + '%;background:var(--accent)"></i>' +
     '<i style="width:' + (c['半熟'] / total * 100) + '%;background:var(--amber)"></i>' +
-    '<i style="width:' + (c['熟'] / total * 100) + '%;background:var(--primary)"></i>';
+    '<i style="width:' + (c['熟'] / total * 100) + '%;background:var(--sage)"></i>';
   document.getElementById('distLegend').innerHTML =
-    '<span><b style="background:var(--red)"></b>生 ' + c['生'] + '</span>' +
+    '<span><b style="background:var(--accent)"></b>生 ' + c['生'] + '</span>' +
     '<span><b style="background:var(--amber)"></b>半熟 ' + c['半熟'] + '</span>' +
-    '<span><b style="background:var(--primary)"></b>熟 ' + c['熟'] + '</span>';
+    '<span><b style="background:var(--sage)"></b>熟 ' + c['熟'] + '</span>';
   var reps = 0;
   ITEMS.forEach(function(it){ reps += S.items[it.id].reps; });
   document.getElementById('mDue').textContent = dueIds().length;
@@ -833,12 +836,11 @@ function renderDone(){
   var body;
   if (ses.mode === 'spell') {
     body = '<div class="done">' +
-      '<div class="badge-ok">' + CHECK_SVG + '</div>' +
-      window.DECOR_LAZY.img('teacup','done-art') + '<h2>本轮拼写完成</h2>' +
+      window.DECOR_LAZY.img('spell','done-art') + '<h2>本轮拼写完成</h2>' +
       '<p>' + (ses.extra ? '今天没有到期词条，这是加练的一轮' : '共练了 ' + total + ' 条') + '</p>' +
       '<div class="nums">' +
-        '<div><b style="color:var(--primary)">' + ses.right + '</b><span>正确</span></div>' +
-        '<div><b style="color:var(--red)">' + ses.wrong + '</b><span>错误</span></div>' +
+        '<div><b style="color:var(--sage)">' + ses.right + '</b><span>正确</span></div>' +
+        '<div><b style="color:var(--danger)">' + ses.wrong + '</b><span>错误</span></div>' +
         '<div><b>' + Math.round(ses.right / Math.max(1, ses.right + ses.wrong) * 100) + '%</b><span>正确率</span></div>' +
       '</div>' +
       '<div class="acts"><button class="btn btn-ghost" id="btnDoneBack" style="flex:1">返回首页</button>' +
@@ -847,8 +849,7 @@ function renderDone(){
   } else {
     var retries = ses.practice ? total : st['生'] + st['半熟'];
     body = '<div class="done">' +
-      '<div class="badge-ok">' + CHECK_SVG + '</div>' +
-      window.DECOR_LAZY.img('candle','done-art') + '<h2>本轮完成</h2>' +
+      window.DECOR_LAZY.img('review','done-art') + '<h2>本轮完成</h2>' +
       '<p>共练了 ' + total + ' 个词条' +
       (ses.practice ? ' · 回练不重复计分' : ' · 已安排下次复习') + '</p>' +
       (ses.practice ? '' : '<div class="nums">' +
@@ -1279,7 +1280,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v81';
+if (appVersion) appVersion.textContent = 'Recite · v82';
 renderFilters();
 renderGrammar();
 renderAllTabs();
