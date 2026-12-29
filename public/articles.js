@@ -1321,44 +1321,49 @@
     });
   }
 
-  /* ---------------- AI 生词提取 ---------------- */
-  var pendingVocab = null;
+  /* ---------------- 问一问 ---------------- */
+  var pendingQa = null;
 
   function extractVocab() {
-    if (!cur || !window.AI) return;
-    var btn = document.getElementById('avVocab');
-    var text = cur.paras.map(function (sents) { return sents.join(' '); }).join('\n\n');
-    btn.disabled = true;
-    btn.textContent = '提取中…';
-    window.AI.vocab(cur.title, text).then(function (data) {
-      pendingVocab = (data && data.items) || [];
-      if (!pendingVocab.length) { toast('没挑出值得背的词'); return; }
-      document.getElementById('vocabList').innerHTML = pendingVocab.map(function (it) {
-        return '<div class="vocab-item"><span class="vt">' + esc(it.term) + '</span>' +
-          '<span class="tag">' + esc(it.type || '单词') + '</span>' +
-          '<span class="vc">' + esc(it.cn || '') + '</span></div>';
-      }).join('');
-      document.getElementById('vocabConfirm').textContent =
-        '加入词条库（' + pendingVocab.length + '）';
-      document.getElementById('vocabSheet').classList.add('open');
-    }).catch(function (e) {
-      toast(e && e.message ? e.message : '生词提取失败');
-    }).then(function () {
-      btn.disabled = false;
-      btn.textContent = '提取生词';
-    });
+    if (!cur) return;
+    document.getElementById('vocabList').innerHTML = '';
+    document.getElementById('vocabConfirm').textContent = '提问';
+    document.getElementById('vocabSheet').classList.add('open');
+    setTimeout(function () { document.getElementById('qaInput').focus(); }, 60);
   }
 
   function closeVocabSheet() {
     document.getElementById('vocabSheet').classList.remove('open');
-    pendingVocab = null;
+    pendingQa = null;
   }
 
   function confirmVocab() {
-    if (!pendingVocab || !window.VOCAB) { closeVocabSheet(); return; }
-    var added = window.VOCAB.addItems(pendingVocab, cur ? cur.title : 'AI 提取');
-    closeVocabSheet();
-    toast(added ? '已加入 ' + added + ' 条新词条' : '这些词条都已经有了');
+    var btn = document.getElementById('vocabConfirm');
+    if (pendingQa) {
+      if (window.NOTES && window.NOTES.addQaNote) {
+        window.NOTES.addQaNote(pendingQa, cur ? cur.title : '');
+        toast('已存为笔记');
+      }
+      closeVocabSheet();
+      return;
+    }
+    var q = document.getElementById('qaInput').value.trim();
+    if (!q) { toast('先写下你的问题'); return; }
+    if (!window.AI || !window.AI.qa) { toast('AI 还没配置'); return; }
+    btn.disabled = true;
+    btn.textContent = '思考中…';
+    window.AI.qa(q, cur ? cur.title : '').then(function (data) {
+      pendingQa = { question: q, title: data.title, answer: data.answer, example: data.example };
+      document.getElementById('vocabList').innerHTML =
+        '<div style="padding:12px 0"><b>' + esc(data.title) + '</b>' +
+        '<p style="white-space:pre-wrap;line-height:1.9">' + esc(data.answer) + '</p>' +
+        (data.example ? '<p style="white-space:pre-wrap;font-style:italic;line-height:1.9">' + esc(data.example) + '</p>' : '') +
+        '</div>';
+      btn.textContent = '存为笔记';
+    }).catch(function (e) {
+      toast(e && e.message ? e.message : '提问失败');
+      btn.textContent = '提问';
+    }).then(function () { btn.disabled = false; });
   }
 
   /* ---------------- 对外 ---------------- */

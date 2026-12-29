@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Recite">
-<link rel="manifest" href="./manifest.json?v=83">
+<link rel="manifest" href="./manifest.json?v=84">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=83">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=84">
 <style>
 @font-face{font-family:'EB Garamond';src:url('./fonts/eb-garamond-latin-400-normal.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:'EB Garamond';src:url('./fonts/eb-garamond-latin-400-italic.woff2') format('woff2');font-weight:400;font-style:italic;font-display:swap}
@@ -569,9 +569,9 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 /* 下拉区默认不占位，即使外部样式尚未加载也不会露出原图。 */
 .pull-scene{display:none}
 </style>
-<link rel="stylesheet" href="./today.css?v=83">
-<link rel="stylesheet" href="./review.css?v=83">
-<link rel="stylesheet" href="./rain.css?v=83">
+<link rel="stylesheet" href="./today.css?v=84">
+<link rel="stylesheet" href="./review.css?v=84">
+<link rel="stylesheet" href="./rain.css?v=84">
 </head>
 <body>
 <div id="app">
@@ -818,7 +818,7 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
     <div class="av-body" id="avBody"></div>
     <div class="av-foot">
       <button class="btn btn-primary" id="avStart">开始逐句背诵</button>
-      <button class="btn btn-ghost" id="avVocab">提取生词</button>
+      <button class="btn btn-ghost" id="avVocab">问一问</button>
     </div>
   </div>
 
@@ -860,12 +860,13 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
   <div id="vocabSheet">
     <div class="sheet">
       <div class="sheet-grab"></div>
-      <h3>提取生词</h3>
-      <div class="sub">AI 从这篇文章里挑的表达，确认后加入词条库，从「生」开始背。</div>
+      <h3>问一问</h3>
+      <div class="sub">语法、用法、辨析，随便问。比如：thousand 什么时候加 s？</div>
+      <textarea class="paste" id="qaInput" placeholder="写下你的问题…" style="min-height:64px"></textarea>
       <div id="vocabList"></div>
       <div class="sheet-foot">
         <button class="btn btn-ghost" id="vocabCancel" style="flex:0 0 auto;padding:13px 20px">取消</button>
-        <button class="btn btn-primary" id="vocabConfirm">加入词条库</button>
+        <button class="btn btn-primary" id="vocabConfirm">提问</button>
       </div>
     </div>
   </div>
@@ -874,10 +875,10 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 </div>
 <script src="./data.js"></script>
 <script src="./vendor/pdf.min.js"></script>
-<script src="./ai.js?v=83"></script>
-<script src="./notes.js?v=83"></script>
-<script src="./app.js?v=83"></script>
-<script src="./articles.js?v=83"></script>
+<script src="./ai.js?v=84"></script>
+<script src="./notes.js?v=84"></script>
+<script src="./app.js?v=84"></script>
+<script src="./articles.js?v=84"></script>
 <script src="./sync.js"></script>
 </body>
 </html>

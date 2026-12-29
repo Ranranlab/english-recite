@@ -419,7 +419,18 @@
     openSaved(note);
   }, true);
 
+  function addQaNote(qa, src) {
+    var ok = addNote({
+      kind: '句式', title: qa.title, ipa: '—',
+      selection: qa.question, sentence: '',
+      cn: qa.question, detail: qa.answer, example: qa.example || '', src: src || ''
+    });
+    renderNotes();
+    return ok;
+  }
+
   window.NOTES = {
+    addQaNote: addQaNote,
     list: function () { return notes; },
     dump: function () { return notes; },
     merge: mergeNotes,

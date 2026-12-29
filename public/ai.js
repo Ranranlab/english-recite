@@ -202,7 +202,21 @@
           '"example":"例句，优先用上面的整句原句"}。'
       };
     }
-    throw badRequest('不认识的 AI 任务');
+    if (task === 'qa') {
+    var q = str(body.question, 1000).trim();
+    if (!q) throw badRequest('先写下你的问题');
+    var qaTitle = str(body.title, 200).trim();
+    return {
+      maxTokens: 1200,
+      system: '你是一位耐心的英语老师，帮中国学生学英语。学生自由提问，可能是语法、用法、辨析。回答简洁准确，用中文，例句用英文。' + onlyJson,
+      user: (qaTitle ? '学生正在读的文章：' + qaTitle + '\n' : '') +
+        '学生的问题：「' + q + '」\n\n' +
+        '返回 JSON：{"title":"一句话标题，如 thousand 加 s 的规则",' +
+        '"answer":"讲解，3-6 句，先给规则再给例外或易错点",' +
+        '"example":"1-2 个英文例句，多句用换行分隔"}。'
+    };
+  }
+  throw badRequest('不认识的 AI 任务');
   }
 
   /* 校验并规整模型返回，形状不对就抛错走 502 */
@@ -288,7 +302,13 @@
         example: str(data.example, 1500).trim()
       };
     }
-    throw new Error('bad shape');
+    if (task === 'qa') {
+    var qaTitle2 = str(data.title, 200).trim();
+    var answer = str(data.answer, 3000).trim();
+    if (!answer) throw new Error('bad shape');
+    return { title: qaTitle2 || '问一问', answer: answer, example: str(data.example, 1500).trim() };
+  }
+  throw new Error('bad shape');
   }
 
   /* 自定义接口地址兼容三种填法：
@@ -770,6 +790,7 @@
     ask: function (selection, sentence, title) {
       return call('ask', { selection: selection, sentence: sentence, title: title || '' });
     },
+    qa: function (question, title) { return call('qa', { question: question, title: title || '' }); },
     clean: clean,
     configured: configured,
     shouldAutoClean: shouldAutoClean,
