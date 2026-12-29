@@ -1288,7 +1288,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v85';
+if (appVersion) appVersion.textContent = 'Recite · v86';
 renderFilters();
 renderGrammar();
 renderAllTabs();
@@ -1310,3 +1310,37 @@ if ('serviceWorker' in navigator) {
     if (!document.hidden && swReg) swReg.update().catch(function(){});
   });
 }
+/* 弹层通用关闭：点空白 / 下拉关闭（iOS 习惯） */
+(function(){
+  function closeSheet(box){
+    var cancel = box.querySelector('#impCancel,#vocabCancel,#askClose');
+    if (cancel) cancel.click(); else box.classList.remove('open');
+  }
+  function wire(box){
+    if (!box || box.dataset.swipeWired) return;
+    box.dataset.swipeWired = '1';
+    box.addEventListener('click', function(e){ if (e.target === box) closeSheet(box); });
+    var sheet = box.querySelector('.sheet');
+    if (!sheet) return;
+    var startY = null, dy = 0;
+    sheet.addEventListener('touchstart', function(e){
+      if (sheet.scrollTop > 0) { startY = null; return; }
+      startY = e.touches[0].clientY; dy = 0;
+    }, {passive:true});
+    sheet.addEventListener('touchmove', function(e){
+      if (startY == null) return;
+      dy = e.touches[0].clientY - startY;
+      if (dy > 0) sheet.style.transform = 'translateY(' + dy + 'px)';
+    }, {passive:true});
+    sheet.addEventListener('touchend', function(){
+      if (startY == null) return;
+      sheet.style.transform = '';
+      if (dy > 90) closeSheet(box);
+      startY = null; dy = 0;
+    });
+  }
+  ['importSheet','vocabSheet','askSheet'].forEach(function(id){ wire(document.getElementById(id)); });
+  new MutationObserver(function(){
+    ['importSheet','vocabSheet','askSheet'].forEach(function(id){ wire(document.getElementById(id)); });
+  }).observe(document.body, {childList:true});
+})();
