@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-149 -13 298 26" stroke="#bd8738" stroke-width=".9" fill="none" stroke-linecap="round">
+  <defs>
+    <g id="line">
+      <path d="M20 0H120M131 -3L132 0L131 3L130 0Z"/>
+      <circle cx="20" r="1"/><circle cx="120" r="1"/><circle cx="142" r=".6"/>
+    </g>
+  </defs>
+  <use href="#line"/><use href="#line" transform="scale(-1 1)"/>
+  <circle r="4.5" fill="#bd8738" fill-opacity=".35"/>
+  <path id="axes" d="M0 -7V-10M0 7V10M7 0H10M-7 0H-10"/>
+  <use href="#axes" transform="rotate(45)"/>
+</svg>

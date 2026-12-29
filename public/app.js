@@ -1,7 +1,5 @@
-/* ============ 主题皮肤 ============
-   SUNROOM 阳光房（浅）/ MOONROOM 月光书房（深）/ 雾蓝 / 抹茶 / 跟随系统（默认）
-   存储 bcz_theme = auto|sunroom|mist|matcha|moonroom；旧值 cream→sunroom、night→moonroom */
-var THEME_BG = { sunroom: '#FDF9F1', mist: '#F2F5F8', matcha: '#F4F7EE', moonroom: '#24313A' };
+/* 跟随系统 / 阳光房 / 月光书房 */
+var THEME_BG = { sunroom: '#FDF9F1', moonroom: '#24313A' };
 var themePref = 'auto';
 var themeEffective = 'sunroom';
 var darkMq = null;
@@ -11,7 +9,7 @@ function resolveTheme(pref) {
   return THEME_BG[pref] ? pref : 'sunroom';
 }
 function applyTheme(pref, save) {
-  if (pref === 'cream') pref = 'sunroom';
+  if (pref === 'cream' || pref === 'mist' || pref === 'matcha') pref = 'sunroom';
   if (pref === 'night') pref = 'moonroom';
   if (pref !== 'auto' && !THEME_BG[pref]) pref = 'auto';
   themePref = pref;
@@ -1014,7 +1012,7 @@ fillAiSettings();
 })();
 
 /* 首页兔子：每次打开轮换一个动作，不与上次重复；
-   阳光房/雾蓝/抹茶用日间图，月光书房用夜景图，切换主题时同一动作换套 */
+   阳光房用日间图，月光书房用夜景图，切换主题时同一动作换套 */
 (function(){
   var img = document.getElementById('heroImg');
   if (!img) return;
@@ -1023,13 +1021,18 @@ fillAiSettings();
   var n = 1 + Math.floor(Math.random() * 5);
   if (n === last) n = n % 5 + 1;
   try { localStorage.setItem('bcz_bunny_last', String(n)); } catch (e) {}
+  img.dataset.scene = n;
   var cache = {};   /* 'sun'|'moon' -> data URI */
   var token = 0;
   function loadHero(moon) {
     var kind = moon ? 'moon' : 'sun';
     var my = ++token;
     if (cache[kind]) { img.src = cache[kind]; return; }
+    img.removeAttribute('src');
     var sc = document.createElement('script');
+    sc.onerror = function () {
+      if (my === token) img.src = './art/hero.jpg';
+    };
     sc.src = './' + (moon ? 'moon-art-' : 'bunny-art-') + n + '.js';
     sc.onload = function () {
       var src = moon ? window.MOON_ART_ONE : window.BUNNY_ART_ONE;
@@ -1037,7 +1040,7 @@ fillAiSettings();
     };
     document.head.appendChild(sc);
   }
-  /* MOONROOM 装饰件（月相/分隔线/角落藤蔓）：进月光书房才懒加载 moon-decor.js */
+  /* MOONROOM 装饰件（月相/分隔线）：进月光书房才懒加载 moon-decor.js */
   var ornLoaded = false;
   function loadOrn() {
     if (ornLoaded || !document.querySelector('img[data-orn]')) return;

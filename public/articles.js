@@ -461,9 +461,9 @@
     var box = document.getElementById('homeArt');
     if (!box) return;
     if (!store.arts.length) {
-      box.innerHTML = '<div class="card art-card" id="homeArtGo" style="margin-top:12px">' +
+      box.innerHTML = '<div class="card art-card" id="homeArtGo">' +
         '<h4>导入一篇文章开始背</h4>' +
-        '<div class="art-meta" style="margin-bottom:0"><span>PDF / TXT / 粘贴正文</span><span>自动抠正文 · 按句拆好</span></div>' +
+        '<div class="art-meta" style="margin-bottom:0"><span>PDF / TXT / 粘贴正文</span><span>自动分句</span></div>' +
         '</div>';
       var go = document.getElementById('homeArtGo');
       if (go) go.addEventListener('click', function () { openImport(); });
@@ -475,7 +475,7 @@
     })[0];
     var s = artStats(a);
     var pct = s.total ? Math.round(s.ok / s.total * 100) : 0;
-    box.innerHTML = '<div class="card art-card" id="homeArtGo" style="margin-top:12px">' +
+    box.innerHTML = '<div class="card art-card" id="homeArtGo">' +
       '<h4>' + esc(a.title) + '</h4>' +
       '<div class="art-meta"><span>' + s.total + ' 句</span><span>已熟 ' + s.ok + '</span><span>待背 ' + (s.nw + s.half) + '</span></div>' +
       '<div class="art-bar"><i style="width:' + pct + '%"></i></div>' +

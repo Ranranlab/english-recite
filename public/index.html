@@ -31,22 +31,6 @@
 }
 
 /* ---------- 主题皮肤 ---------- */
-html[data-theme="mist"]{
-  --bg:#F2F5F8;--ink:#2E3B47;--ink2:#526573;--muted:#8598A8;--faint:#B4C2CE;
-  --line:#D6E0E8;--line2:#E5EDF3;--accent:#4A739E;--amber:#B98A4A;--sage:#6E9484;
-  --hl:#D9E8F5;--on-accent:#F7FAFC;--ok-ink:#4E7263;--half-ink:#8A6A38;
-  --press:#E8EFF5;--focus-bg:#EDF3F8;--drop-bg:#EAF1F8;--blank-line:#A9BECD;--mask-line:#C3D2DE;
-  --tabbar:rgba(242,245,248,.95);--toast-bg:rgba(46,59,71,.93);--toast-ink:#F2F5F8;
-  --scrim:rgba(46,59,71,.16);--shadow:rgba(46,59,71,.25);
-}
-html[data-theme="matcha"]{
-  --bg:#F4F7EE;--ink:#33402C;--ink2:#55634C;--muted:#8FA184;--faint:#BCC9AF;
-  --line:#DAE4CC;--line2:#E8F0DB;--accent:#55753E;--amber:#B98A4A;--sage:#7E9E73;
-  --hl:#E2EFC4;--on-accent:#FAFCF4;--ok-ink:#4E6E42;--half-ink:#8A6A38;
-  --press:#EAF1DE;--focus-bg:#EFF5E4;--drop-bg:#EDF4E0;--blank-line:#AEC39B;--mask-line:#CBD9B8;
-  --tabbar:rgba(244,247,238,.95);--toast-bg:rgba(51,64,44,.93);--toast-ink:#F4F7EE;
-  --scrim:rgba(51,64,44,.16);--shadow:rgba(51,64,44,.25);
-}
 html[data-theme="moonroom"]{
   --bg:#24313A;--ink:#F2E8D6;--ink2:#DCD0BD;--muted:#ACB6BA;--faint:#77848C;
   --line:#40505A;--line2:#33424B;--accent:#D69573;--amber:#D8B676;--sage:#9AAE9A;
@@ -74,15 +58,6 @@ html[data-theme="moonroom"] .top-date::before{
 html[data-theme="moonroom"] .hero-cap b{color:var(--amber)}
 html[data-theme="moonroom"] .hero-meta i{box-shadow:0 0 8px rgba(209,142,110,.55)}
 html[data-theme="moonroom"] .rule{background:linear-gradient(90deg,transparent,var(--line) 12%,var(--line) 88%,transparent)}
-/* MOONROOM 装饰件：只在月光书房显示 */
-.moon-orn{display:none}
-html[data-theme="moonroom"] .moon-orn{display:block}
-#tab-today{position:relative}
-.moon-corner{position:absolute;top:calc(44px + env(safe-area-inset-top));right:2px;width:148px;height:auto;
-  transform:scaleX(-1);opacity:.75;pointer-events:none;z-index:0}
-.art-hero{position:relative;z-index:1}
-.moon-phases{width:196px;height:auto;margin:2px auto 0;opacity:.92}
-.moon-divider{width:72%;height:auto;margin:14px auto 2px;opacity:.9}
 ::selection{background:var(--hl)}
 .theme-row{display:flex;gap:7px;padding:6px 0 14px}
 .theme-btn{flex:1;background:none;border:1px solid var(--line);border-radius:12px;cursor:pointer;
@@ -108,8 +83,6 @@ main{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 .top-date{font-family:var(--sans);font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
 
 /* ---------- 首页 ---------- */
-.art-hero{margin-top:8px;line-height:0}
-.art-hero img{display:block;width:92%;height:auto;margin:0 auto;}
 .done .done-art{width:170px;height:auto;margin-bottom:6px}
 .note-empty img{width:130px;height:auto;display:block;margin:0 auto 8px}
 .hero-cap{font-family:var(--serif);font-style:italic;font-size:12.5px;color:var(--muted);
@@ -583,6 +556,7 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 .note-body .note-ex{font-style:italic}
 .note-body .note-sent{color:var(--muted);font-size:13.5px}
 </style>
+<link rel="stylesheet" href="./today.css">
 </head>
 <body>
 <div id="app">
@@ -593,13 +567,15 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 
   <main>
     <section class="tab active" id="tab-today">
-      <img class="moon-orn moon-corner" data-orn="corner" alt="">
-      <div class="art-hero"><img id="heroImg" src="./art/hero.jpg" alt="窗边的兔子"></div>
-      <div class="hero-cap"><b id="streakNum">0</b> days · keep the streak</div>
-      <img class="moon-orn moon-phases" data-orn="phases" alt="">
       <div class="pad">
-        <h1 class="big-title">今天，<span id="todayCount">0</span> 条在等你。</h1>
         <div class="hero-meta"><i></i><span id="heroLabel">今日待复习</span></div>
+        <h1 class="big-title">今天，<span id="todayCount">0</span> 条在等你。</h1>
+        <div class="art-hero"><img id="heroImg" alt="窗边的兔子"></div>
+        <div class="ornament phases" aria-hidden="true">
+          <img src="./art/sun.svg" alt="">
+          <img data-orn="phases" alt="">
+        </div>
+        <div class="hero-cap"><b id="streakNum">0</b> days · keep the streak</div>
         <div class="actions">
           <button class="link-btn primary" id="btnStart">开始背诵 →</button>
           <button class="link-btn" id="btnSpell">拼写自测</button>
@@ -610,9 +586,11 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
           <div class="s-half"><span class="k">半熟</span><b id="sHalf">0</b></div>
           <div class="s-ok"><span class="k">已熟</span><b id="sOk">0</b></div>
         </div>
-        <hr class="rule">
+        <div class="ornament divider" aria-hidden="true">
+          <img src="./art/sun-divider.svg" alt="">
+          <img data-orn="divider" alt="">
+        </div>
       </div>
-      <img class="moon-orn moon-divider" data-orn="divider" alt="">
       <div class="pad" id="homeArt"></div>
       <div class="pad">
         <div class="sec-label"><span>Today's queue</span><em id="queueHint"></em></div>
@@ -671,8 +649,6 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
         <div class="theme-row" id="themeRow">
           <button class="theme-btn" data-theme-option="auto"><span class="dot" style="background:linear-gradient(90deg,#F3E9D7 50%,#24313A 50%)"></span>跟随系统</button>
           <button class="theme-btn" data-theme-option="sunroom"><span class="dot" style="background:#F3E9D7"></span>阳光房</button>
-          <button class="theme-btn" data-theme-option="mist"><span class="dot" style="background:#D9E8F5"></span>雾蓝</button>
-          <button class="theme-btn" data-theme-option="matcha"><span class="dot" style="background:#E2EFC4"></span>抹茶</button>
           <button class="theme-btn" data-theme-option="moonroom"><span class="dot" style="background:#24313A"></span>月光书房</button>
         </div>
         <button class="act-btn" id="btnIpa"><span>卡片上显示音标</span><span class="arrow" id="ipaState">开</span></button>
