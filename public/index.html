@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Recite">
-<link rel="manifest" href="./manifest.json?v=86">
+<link rel="manifest" href="./manifest.json?v=87">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=86">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=87">
 <style>
 @font-face{font-family:'EB Garamond';src:url('./fonts/eb-garamond-latin-400-normal.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:'EB Garamond';src:url('./fonts/eb-garamond-latin-400-italic.woff2') format('woff2');font-weight:400;font-style:italic;font-display:swap}
@@ -20,7 +20,7 @@
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
-  --bg:#FDF9F1;--ink:#3D362D;--ink2:#6A6153;--muted:#A79E8E;--faint:#C4BCAC;
+  --bg:#FDF9F1;--ink:#3D362D;--ink2:#6A6153;--muted:#7A7261;--faint:#9A917E;
   --line:#E6DFD0;--line2:#F0EADE;--accent:#B2543C;--danger:#B2543C;--amber:#C0985E;--sage:#7E8E73;
   --hl:#F3E3B8;--on-accent:#FDFAF3;--ok-ink:#5C6E58;--half-ink:#836A41;
   --press:#F7F1E6;--focus-bg:#FBF6EA;--drop-bg:#FBF3EC;--blank-line:#C9BFA6;--mask-line:#D9D1C0;
@@ -570,10 +570,23 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 .note-body .note-sent{color:var(--muted);font-size:13.5px}
 /* 下拉区默认不占位，即使外部样式尚未加载也不会露出原图。 */
 .pull-scene{display:none}
+
+/* iOS HIG: touch targets >=44pt, input >=16px, tap feedback */
+.speak{position:relative;padding:12px 10px 12px 14px;margin:-12px -6px}
+.sent-ops button[data-set]{min-height:44px;padding:10px 20px}
+.chip{min-height:44px;padding:12px 4px}
+.link-btn{min-height:44px;padding:10px 0}
+.rev-act{min-height:44px;padding:12px 6px}
+.ai-explain-btn{min-height:44px}
+.voice-trial{min-height:44px}
+.ai-row select,.ai-row input{font-size:16px}
+#toast{white-space:normal;text-align:center;line-height:1.6}
+button:active,.sent:active,.queue-item:active,.list-head:active,.note-item:active{opacity:.55}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
-<link rel="stylesheet" href="./today.css?v=86">
-<link rel="stylesheet" href="./review.css?v=86">
-<link rel="stylesheet" href="./rain.css?v=86">
+<link rel="stylesheet" href="./today.css?v=87">
+<link rel="stylesheet" href="./review.css?v=87">
+<link rel="stylesheet" href="./rain.css?v=87">
 </head>
 <body>
 <div id="app">
@@ -877,10 +890,10 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 </div>
 <script src="./data.js"></script>
 <script src="./vendor/pdf.min.js"></script>
-<script src="./ai.js?v=86"></script>
-<script src="./notes.js?v=86"></script>
-<script src="./app.js?v=86"></script>
-<script src="./articles.js?v=86"></script>
+<script src="./ai.js?v=87"></script>
+<script src="./notes.js?v=87"></script>
+<script src="./app.js?v=87"></script>
+<script src="./articles.js?v=87"></script>
 <script src="./sync.js"></script>
 </body>
 </html>

@@ -294,7 +294,7 @@ function toast(msg){
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(el._t);
-  el._t = setTimeout(function(){ el.classList.remove('show'); }, 1900);
+  el._t = setTimeout(function(){ el.classList.remove('show'); }, Math.max(2500, 1200 + msg.length * 90));
 }
 var HAS_TTS = !!window.speechSynthesis;
 function browserSpeak(text, rate){
@@ -1288,7 +1288,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v86';
+if (appVersion) appVersion.textContent = 'Recite · v87';
 renderFilters();
 renderGrammar();
 renderAllTabs();
