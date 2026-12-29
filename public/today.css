@@ -58,13 +58,28 @@
   -webkit-mask:url("./art/moon-mask.svg") center/contain no-repeat;
   mask:url("./art/moon-mask.svg") center/contain no-repeat;
 }
-.ornament{display:grid;place-items:center}
-.ornament img{grid-area:1/1;display:block;object-fit:contain}
-.ornament.phases img{width:146px;height:42px}
-.ornament.divider img{width:196px;height:32px}
-.ornament img[data-orn]{display:none;object-fit:cover}
-[data-theme="moonroom"] .ornament img:first-child{display:none}
-[data-theme="moonroom"] .ornament img[data-orn]{display:block}
+.ornament{display:grid;grid-template-rows:100%;place-items:center}
+/* 同一张透明水彩图，上半是麦穗，下半是分隔线。 */
+.ornament.phases{height:42px}
+.ornament.divider{height:32px}
+[data-theme="sunroom"] .ornament::before{
+  content:"";
+  height:100%;
+  background:url("./art/sun-watercolor.png") no-repeat center/100% auto;
+  filter:saturate(.58) brightness(1.12);
+}
+[data-theme="sunroom"] .phases::before{
+  width:172px;
+  background-position:50% calc(50% + 23px);
+  opacity:.39;
+}
+[data-theme="sunroom"] .divider::before{
+  width:232px;
+  background-position:50% calc(50% - 31px);
+  opacity:.5;
+}
+.ornament img{display:none;object-fit:cover;height:100%;min-height:0}
+[data-theme="moonroom"] .ornament img{display:block}
 [data-theme="moonroom"] .phases img{width:165px}
 [data-theme="moonroom"] .divider img{width:min(245px,100%)}
 #tab-today .hero-cap{padding:0;text-align:center;font-size:16px}
