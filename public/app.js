@@ -1017,29 +1017,95 @@ fillAiSettings();
   var img = document.getElementById('heroImg');
   if (!img) return;
   var last = 0;
-  try { last = parseInt(localStorage.getItem('bcz_bunny_last') || '0', 10) || 0; } catch (e) {}
-  var n = 1 + Math.floor(Math.random() * 5);
-  if (n === last) n = n % 5 + 1;
-  try { localStorage.setItem('bcz_bunny_last', String(n)); } catch (e) {}
-  img.dataset.scene = n;
-  var cache = {};   /* 'sun'|'moon' -> data URI */
+  try { last = Number(localStorage.getItem('bcz_bunny_last')); } catch (e) {}
+  var count = 5;
+  var scene = 1 + Math.floor(Math.random() * count);
+  if (scene === last) scene = scene % count + 1;
+  var cache = {};
   var token = 0;
-  function loadHero(moon) {
-    var kind = moon ? 'moon' : 'sun';
+  var loading = false;
+
+  function loadHero(moon, next) {
+    var key = (moon ? 'moon-art-' : 'bunny-art-') + next;
     var my = ++token;
-    if (cache[kind]) { img.src = cache[kind]; return; }
-    img.removeAttribute('src');
+    loading = true;
+
+    function show(src) {
+      if (my !== token) return;
+      loading = false;
+      if (!src) {
+        if (!img.hasAttribute('src')) img.src = './art/hero.jpg';
+        toast('插画加载失败，请稍后再试');
+        return;
+      }
+      // 加载成功才切换，慢网或失败时保留上一张。
+      scene = next;
+      img.dataset.scene = scene;
+      img.src = src;
+      try { localStorage.setItem('bcz_bunny_last', String(scene)); } catch (e) {}
+    }
+
+    if (cache[key]) { show(cache[key]); return; }
     var sc = document.createElement('script');
-    sc.onerror = function () {
-      if (my === token) img.src = './art/hero.jpg';
-    };
-    sc.src = './' + (moon ? 'moon-art-' : 'bunny-art-') + n + '.js';
+    sc.src = './' + key + '.js';
+    sc.onerror = function () { sc.remove(); show(null); };
     sc.onload = function () {
-      var src = moon ? window.MOON_ART_ONE : window.BUNNY_ART_ONE;
-      if (src) { cache[kind] = src; if (my === token) img.src = src; }
+      sc.remove();
+      cache[key] = moon ? window.MOON_ART_ONE : window.BUNNY_ART_ONE;
+      show(cache[key]);
     };
     document.head.appendChild(sc);
   }
+
+  // 仅接管从今日页顶部开始的单指下拉，其他方向交给浏览器。
+  var home = document.getElementById('tab-today');
+  var app = document.getElementById('app');
+  var hint = document.getElementById('pullHint');
+  var threshold = 80;
+  var start = null;
+  var distance = 0;
+
+  function resetPull() {
+    start = null;
+    distance = 0;
+    home.classList.remove('pulling');
+    home.style.removeProperty('--pull');
+    hint.textContent = '';
+  }
+  function atTop() {
+    return home.classList.contains('active') && window.scrollY <= 0 &&
+      document.body.style.overflow !== 'hidden';
+  }
+
+  app.addEventListener('touchstart', function (e) {
+    if (start) resetPull();
+    if (e.touches.length !== 1 || !atTop() || loading) return;
+    if (!e.target.closest('#tab-today, .top')) return;
+    start = e.touches[0];
+  }, { passive: true });
+
+  app.addEventListener('touchmove', function (e) {
+    if (!start) return;
+    if (e.touches.length !== 1 || !atTop() || !e.cancelable) return resetPull();
+    var touch = e.touches[0];
+    var dy = touch.clientY - start.clientY;
+    var dx = Math.abs(touch.clientX - start.clientX);
+    if (dy <= 0 || dx >= dy) return resetPull();
+    e.preventDefault();
+    distance = dy;
+    home.classList.add('pulling');
+    home.style.setProperty('--pull', Math.min(54, dy * 0.5) + 'px');
+    var text = dy >= threshold ? '松手换个动作' : '下拉换个动作';
+    if (hint.textContent !== text) hint.textContent = text;
+  }, { passive: false });
+
+  app.addEventListener('touchend', function (e) {
+    if (!start) return;
+    var refresh = !e.touches.length && distance >= threshold && atTop() && !loading;
+    resetPull();
+    if (refresh) loadHero(themeEffective === 'moonroom', scene % count + 1);
+  }, { passive: true });
+  app.addEventListener('touchcancel', resetPull, { passive: true });
   /* MOONROOM 装饰件（月相/分隔线）：进月光书房才懒加载 moon-decor.js */
   var ornLoaded = false;
   function loadOrn() {
@@ -1059,7 +1125,7 @@ fillAiSettings();
     document.head.appendChild(sc);
   }
   function syncArt(effective) {
-    loadHero(effective === 'moonroom');
+    loadHero(effective === 'moonroom', scene);
     if (effective === 'moonroom') loadOrn();
     if (window.DECOR_LAZY && window.DECOR_LAZY.refresh) window.DECOR_LAZY.refresh();
   }
