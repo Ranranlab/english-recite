@@ -436,18 +436,62 @@ function withSecurityHeaders(response) {
   });
 }
 
+
+/* ---------- 云端同步（KV，单用户，访问码即钥匙） ---------- */
+var SYNC_KEY = 'sync:owner';
+var SYNC_MAX_BYTES = 5 * 1024 * 1024;
+
+async function handleSyncPull(request, env) {
+  var gate = authGate(request, env);
+  if (gate) return gate;
+  if (!env.SYNC_KV) return jsonResponse({ error: '同步未配置' }, 503);
+  var raw = await env.SYNC_KV.get(SYNC_KEY);
+  if (!raw) return jsonResponse({ empty: true });
+  try {
+    var o = JSON.parse(raw);
+    return jsonResponse({ v: 1, updatedAt: o.updatedAt || '', data: o.data || null });
+  } catch (e) {
+    return jsonResponse({ empty: true });
+  }
+}
+
+async function handleSyncPush(request, env) {
+  var gate = authGate(request, env);
+  if (gate) return gate;
+  if (!env.SYNC_KV) return jsonResponse({ error: '同步未配置' }, 503);
+  var text = await request.text();
+  if (text.length > SYNC_MAX_BYTES) {
+    return jsonResponse({ error: '同步数据太大' }, 413);
+  }
+  var body;
+  try { body = JSON.parse(text); } catch (e) {
+    return jsonResponse({ error: '请求格式不对' }, 400);
+  }
+  if (!body || typeof body !== 'object' || !body.data || typeof body.data !== 'object') {
+    return jsonResponse({ error: '缺少同步数据' }, 400);
+  }
+  var updatedAt = (typeof body.updatedAt === 'string' && body.updatedAt)
+    ? body.updatedAt : new Date().toISOString();
+  await env.SYNC_KV.put(SYNC_KEY, JSON.stringify({ updatedAt: updatedAt, data: body.data }));
+  return jsonResponse({ ok: true, updatedAt: updatedAt });
+}
+
 export { MODELS, DEFAULT_MODEL, pickModel, extractJson, buildPrompt, normalize, authGate, rateMap,
          OPENAI_TTS_VOICES, pickOpenAiVoice, pickTtsProvider, clampSpeed,
-         CSP, withSecurityHeaders };
+         CSP, withSecurityHeaders, handleSyncPull, handleSyncPush };
 
 export default {
   async fetch(request, env) {
     var url = new URL(request.url);
-    if (url.pathname === '/api/ai' || url.pathname === '/api/tts') {
+    if (url.pathname === '/api/ai' || url.pathname === '/api/tts' ||
+        url.pathname === '/api/sync/pull' || url.pathname === '/api/sync/push') {
       if (request.method !== 'POST') {
         return jsonResponse({ error: '只支持 POST' }, 405);
       }
-      return url.pathname === '/api/ai' ? handleAi(request, env) : handleTts(request, env);
+      if (url.pathname === '/api/ai') return handleAi(request, env);
+      if (url.pathname === '/api/tts') return handleTts(request, env);
+      return url.pathname === '/api/sync/pull'
+        ? handleSyncPull(request, env) : handleSyncPush(request, env);
     }
     if (url.pathname.indexOf('/api/') === 0) {
       return jsonResponse({ error: '接口不存在' }, 404);
