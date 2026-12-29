@@ -650,9 +650,11 @@ function cardGrades(it){
     '<button class="g3" data-st="熟"><b>熟</b><small>'+intervalFor(S.items[it.id].streak,'熟').days+' 天后</small></button></div>';
 }
 function answerHtml(it){
-  return '<div class="review-meta"><span>'+esc(it.type)+'</span><span>'+esc(it.tc)+'</span></div>'+
+  return '<div class="review-meta"><span>'+esc(it.type)+'</span>'+
+    '<span class="card-portrait" aria-hidden="true"></span><span>'+esc(it.tc)+'</span></div>'+
     '<div class="answer">'+cardWord(it)+'<div class="cn">'+esc(it.cn)+'</div>'+
     (it.en ? '<div class="en">'+esc(it.en)+'</div>' : '')+
+    '<div class="card-rule" aria-hidden="true"></div>'+
     (it.ex ? '<div class="ex">'+highlight(it.ex,it.term)+speakBtn(it.ex)+'</div>' : '')+
     (it.note ? '<div class="note">'+esc(it.note)+'</div>' : '')+
     '<div class="review-ai"></div>'+
