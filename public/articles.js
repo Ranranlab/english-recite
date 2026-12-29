@@ -125,6 +125,38 @@
     catch (e) { toast('文章太大存不下，删掉几篇不用的再试'); }
   }
   store = loadStore();
+  /* 修复旧版误拆：句尾是缩略词（如 Mt.）的与下一句合并，prog 键重映射 */
+  (function repairSplits() {
+    var ABBR_END = /(?:^|[\s"'\u201c\u201d\u2018\u2019(\[])(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|Mt|Ft|vs|etc|Fig|No|Inc|Ltd|Co|Gen|Sen|Rep|Gov|Capt|Lt|Col|Sgt|Rev|Hon|Pres)\.$/i;
+    var changed = false;
+    store.arts.forEach(function (a) {
+      var newParas = [], keyMap = {};
+      a.paras.forEach(function (sents, pi) {
+        var out = [];
+        sents.forEach(function (t, si) {
+          if (out.length && ABBR_END.test(out[out.length - 1])) {
+            out[out.length - 1] = out[out.length - 1] + ' ' + t;
+            keyMap[pi + '-' + si] = pi + '-' + (out.length - 1);
+            changed = true;
+          } else {
+            keyMap[pi + '-' + si] = pi + '-' + out.length;
+            out.push(t);
+          }
+        });
+        newParas.push(out);
+      });
+      if (changed) {
+        a.paras = newParas;
+        var prog = {};
+        Object.keys(a.prog || {}).forEach(function (k) {
+          var nk = keyMap[k];
+          if (nk && !prog[nk]) prog[nk] = a.prog[k];
+        });
+        a.prog = prog;
+      }
+    });
+    if (changed) saveStore();
+  })();
   function newId() { return 'a' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100); }
 
   /* ---------------- 文本清洗 ---------------- */
@@ -235,7 +267,7 @@
   }
 
   /* ---------------- 英文分句 ---------------- */
-  var ABBR = /(?:^|[\s"'\u201c\u201d\u2018\u2019(\[])(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc|cf|al|Fig|No|Inc|Ltd|Co|Gen|Sen|Rep|Gov|Capt|Lt|Col|Sgt|Rev|Hon|Pres|Ph\.D|a\.m|p\.m|e\.g|i\.e|U\.S|U\.K)\.$/i;
+  var ABBR = /(?:^|[\s"'\u201c\u201d\u2018\u2019(\[])(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|Mt|Ft|vs|etc|cf|al|Fig|No|Inc|Ltd|Co|Corp|Gen|Sen|Rep|Gov|Capt|Lt|Col|Sgt|Rev|Hon|Pres|approx|appt|dept|est|vol|pp|ed|eds|trans|univ|assn|bros|dist|ave|blvd|rd|sq|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|Ph\.D|a\.m|p\.m|e\.g|i\.e|U\.S|U\.K)\.$/i;
 
   function splitSentences(text) {
     var t = String(text).replace(/\s+/g, ' ').trim();
