@@ -1,7 +1,7 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v52';
+var CACHE = 'bcz-v53';
 var ASSETS = [
-  './today.css', './fonts/recite-song.woff',
+  './today.css?v=53', './fonts/recite-song.woff',
   './art/peek.webp', './art/sun-watercolor.png', './art/moon-mask.svg',
   './', './index.html', './data.js', './ai.js', './notes.js', './app.js', './articles.js',
   './manifest.json', './icon-192.png', './icon-512.png',
@@ -51,9 +51,9 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  // 代码文件走 network-first，避免新页面配旧 JS 的版本错位；离线时回落缓存
+  // 代码文件走 network-first，避免新页面配旧 JS 或 CSS 的版本错位；离线时回落缓存
   var path = new URL(req.url).pathname;
-  if (/\.(js|html|json)$/.test(path)) {
+  if (/\.(js|css|html|json)$/.test(path)) {
     e.respondWith(
       fetch(req).then(function (res) {
         if (res && res.status === 200 && res.type === 'basic') {

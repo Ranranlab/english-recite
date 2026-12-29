@@ -555,8 +555,10 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 .note-body p{margin:0 0 8px}
 .note-body .note-ex{font-style:italic}
 .note-body .note-sent{color:var(--muted);font-size:13.5px}
+/* 下拉区默认不占位，即使外部样式尚未加载也不会露出原图。 */
+.pull-scene{display:none}
 </style>
-<link rel="stylesheet" href="./today.css">
+<link rel="stylesheet" href="./today.css?v=53">
 </head>
 <body>
 <div id="app">
@@ -568,7 +570,7 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
   <main>
     <section class="tab active" id="tab-today">
       <div class="pull-scene">
-        <div class="pull-bunny" aria-hidden="true"><img src="./art/peek.webp" alt=""></div>
+        <img src="./art/peek.webp" width="28" height="19" alt="">
         <span id="pullHint" role="status"></span>
       </div>
       <div class="pad">
