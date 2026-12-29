@@ -6,7 +6,7 @@
   font-display:swap;
 }
 #session.review{
-  --serif:"EB Garamond","Songti SC","Noto Serif CJK SC","SimSun",serif;
+  --serif:"EB Garamond","Recall Song","Songti SC","Noto Serif CJK SC","SimSun",serif;
   --sans:var(--serif);
   --paper:#fffdf8;
   --edge:#e4d8c3;

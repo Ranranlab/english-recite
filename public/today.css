@@ -1,11 +1,16 @@
 /* 首页常用汉字子集，文章标题等动态内容由系统宋体补齐。 */
 @font-face{
+  font-family:"Recall Song";
+  src:url("./fonts/recall-song.woff") format("woff");
+  font-display:swap;
+}
+@font-face{
   font-family:"Recite Song";
   src:url("./fonts/recite-song.woff") format("woff");
   font-display:swap;
 }
 #tab-today{
-  --serif:"EB Garamond","Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;
+  --serif:"EB Garamond","Recall Song","Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;
   --sans:var(--serif);
   font-family:var(--serif);
   padding-top:14px;
