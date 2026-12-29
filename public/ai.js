@@ -794,11 +794,15 @@
    渲染后调 window.DECOR_LAZY.hydrate(container)，加载完自动赋 src。 */
 window.DECOR_LAZY = (function () {
   var loading = {};   /* 'sun'|'moon' -> Promise<decor map> */
-  function isMoon() {
-    return document.documentElement.getAttribute('data-theme') === 'moonroom';
-  }
-  function load() {
-    var moon = isMoon();
+  function load(theme) {
+    if (theme === 'raingarden') {
+      var rain = {};
+      ['teacup', 'candle', 'letters', 'vase'].forEach(function (name) {
+        rain[name] = './art/rain/' + name + '.webp';
+      });
+      return Promise.resolve(rain);
+    }
+    var moon = theme === 'moonroom';
     var kind = moon ? 'moon' : 'sun';
     var have = moon ? window.MOON_DECOR : window.DECOR;
     if (have) return Promise.resolve(have);
@@ -817,7 +821,9 @@ window.DECOR_LAZY = (function () {
     var scope = root || document;
     var imgs = scope.querySelectorAll ? scope.querySelectorAll('img[data-decor]') : [];
     if (!imgs.length) return;
-    load().then(function (decor) {
+    var theme = document.documentElement.dataset.theme;
+    load(theme).then(function (decor) {
+      if (document.documentElement.dataset.theme !== theme) return;
       imgs.forEach(function (im) {
         var src = decor[im.getAttribute('data-decor')];
         if (src) { im.src = src; im.style.visibility = ''; }

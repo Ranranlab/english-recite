@@ -1,10 +1,15 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v73';
+var CACHE = 'bcz-v74';
 var ASSETS = [
-  './today.css?v=65', './review.css?v=67', './fonts/recite-song.woff', './fonts/recall-song.woff',
+  './rain.css?v=74',
+  './art/rain/bg-paper.webp', './art/rain/ui-raindrops.webp', './art/rain/ui-botanical-divider.webp',
+  './art/rain/letters.webp', './art/rain/vase.webp', './art/rain/teacup.webp', './art/rain/candle.webp',
+  './art/rain/hero-01.webp', './art/rain/hero-02.webp', './art/rain/hero-03.webp',
+  './art/rain/hero-04.webp', './art/rain/hero-05.webp',
+  './today.css?v=74', './review.css?v=74', './fonts/recite-song.woff', './fonts/recall-song.woff',
   './art/peek.webp', './art/sun-watercolor.png', './art/moon-vine.webp',
-  './', './index.html', './data.js', './ai.js?v=58', './notes.js', './app.js?v=67', './articles.js', './sync.js',
-  './manifest.json?v=54', './apple-touch-icon.png', './icon-192.png?v=54', './icon-512.png?v=54',
+  './', './index.html', './data.js', './ai.js?v=74', './notes.js', './app.js?v=74', './articles.js', './sync.js',
+  './manifest.json?v=74', './apple-touch-icon.png', './icon-192.png?v=74', './icon-512.png?v=74',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js',
   './fonts/eb-garamond-latin-400-normal.woff2',
   './fonts/eb-garamond-latin-400-italic.woff2',
@@ -18,7 +23,7 @@ var ASSETS = [
 ];
 
 // 每个系列有一张共用牌背和四张牌面。
-'ABCDEF'.split('').forEach(function(series) {
+'ABCDEFGHI'.split('').forEach(function(series) {
   ['', '1', '2', '3', '4'].forEach(function(number) {
     ASSETS.push('./art/tarot/' + series + number + '.webp');
   });

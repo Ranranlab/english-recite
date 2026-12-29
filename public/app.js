@@ -1,5 +1,5 @@
-/* 跟随系统 / 阳光房 / 月光书房 */
-var THEME_BG = { sunroom: '#FDF9F1', moonroom: '#24313A' };
+/* 跟随系统 / 阳光房 / 月光书房 / 雨后花园 */
+var THEME_BG = { sunroom: '#FDF9F1', moonroom: '#24313A', raingarden: '#EEF3F0' };
 var themePref = 'auto';
 var themeEffective = 'sunroom';
 var darkMq = null;
@@ -1135,7 +1135,7 @@ fillAiSettings();
 })();
 
 /* 首页兔子：每次打开轮换一个动作，不与上次重复；
-   阳光房用日间图，月光书房用夜景图，切换主题时同一动作换套 */
+   切换主题时保留场景序号 */
 (function(){
   var img = document.getElementById('heroImg');
   if (!img) return;
@@ -1148,7 +1148,8 @@ fillAiSettings();
   var token = 0;
   var loading = false;
 
-  function loadHero(moon, next) {
+  function loadHero(theme, next) {
+    var moon = theme === 'moonroom';
     var key = (moon ? 'moon-art-' : 'bunny-art-') + next;
     var my = ++token;
     loading = true;
@@ -1168,6 +1169,13 @@ fillAiSettings();
       try { localStorage.setItem('bcz_bunny_last', String(scene)); } catch (e) {}
     }
 
+    if (theme === 'raingarden') {
+      var rain = new Image();
+      rain.onload = function () { show(rain.src); };
+      rain.onerror = function () { show(null); };
+      rain.src = './art/rain/hero-0' + next + '.webp';
+      return;
+    }
     if (cache[key]) { show(cache[key]); return; }
     var sc = document.createElement('script');
     sc.src = './' + key + '.js';
@@ -1229,7 +1237,7 @@ fillAiSettings();
     if (!start) return;
     var refresh = !e.touches.length && distance >= threshold && atTop() && !loading;
     resetPull();
-    if (refresh) loadHero(themeEffective === 'moonroom', scene % count + 1);
+    if (refresh) loadHero(themeEffective, scene % count + 1);
   }, { passive: true });
   app.addEventListener('touchcancel', resetPull, { passive: true });
   /* MOONROOM 装饰件（月相/分隔线）：进月光书房才懒加载 moon-decor.js */
@@ -1251,7 +1259,7 @@ fillAiSettings();
     document.head.appendChild(sc);
   }
   function syncArt(effective) {
-    loadHero(effective === 'moonroom', scene);
+    loadHero(effective, scene);
     if (effective === 'moonroom') loadOrn();
     if (window.DECOR_LAZY && window.DECOR_LAZY.refresh) window.DECOR_LAZY.refresh();
   }
@@ -1271,7 +1279,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v73';
+if (appVersion) appVersion.textContent = 'Recite · v74';
 renderFilters();
 renderGrammar();
 renderAllTabs();
