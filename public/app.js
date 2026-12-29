@@ -724,9 +724,7 @@ function bindCard(it){
     sheet.onclick = null;
     if (ses.cardObserver) ses.cardObserver.disconnect();
     sheet.classList.add('revealed');
-    sheet.innerHTML = answerHtml(it);
-    document.querySelector('#sBody .recall-modes').remove();
-    document.getElementById('sBody').scrollTop = 0;
+    sheet.innerHTML = '<div class="review-scroll" tabindex="0" role="region" aria-label="词条讲解">'+answerHtml(it)+'</div>';
     document.getElementById('sFoot').innerHTML = cardGrades(it);
     sheet.querySelectorAll('[data-say]').forEach(function(btn){
       btn.onclick = function(){ speak(btn.dataset.say, undefined, btn); };
