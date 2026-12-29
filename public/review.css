@@ -31,25 +31,66 @@
 }
 .review .s-body{align-items:center;gap:10px}
 .review .done{width:100%}
-/* 三幅四宫格原画。星月与花园的横向分隔线略高于中央。 */
-.review-sheet:not(.revealed){
-  cursor:pointer;user-select:none;-webkit-user-select:none;
-  background:#fff6e7 var(--scene) no-repeat 0 0/200% 204.4%;
-  box-shadow:0 10px 20px #24140524,0 2px 4px #24140522;color:#513523;
+/* 日夜共用抽牌序号，换主题时直接切换同一位置的正反面。 */
+.review-sheet{
+  --ink:#493528;--ink2:#685241;--paper:#faf4e8;--line:#d8c6a5;
+  --accent:var(--detail);--half-ink:var(--detail);--edge:var(--trim);
+  color:var(--ink);background:var(--paper) var(--front) center/cover no-repeat;
+  box-shadow:0 10px 20px #24140524,0 2px 4px #24140522;
 }
-.stars{--scene:url('./art/stars.webp')}
-.dream{--scene:url('./art/dream.webp');--bottom:100%}
-.garden{--scene:url('./art/garden.webp')}
-.review-sheet.dream:not(.revealed){background-size:200% 200%}
-.review-sheet.cell-1:not(.revealed){background-position:100% 0}
-.review-sheet.cell-2:not(.revealed){background-position:0 var(--bottom,97.8%)}
-.review-sheet.cell-3:not(.revealed){background-position:100% var(--bottom,97.8%)}
+.review-sheet:not(.revealed){cursor:pointer;user-select:none;-webkit-user-select:none}
+.review-sheet.revealed{background-image:var(--back)}
+[data-theme=moonroom] .review-sheet{
+  --ink:#fff2d9;--ink2:#e0dfdc;--paper:#102132;--line:#a69b7a;
+  box-shadow:0 8px 22px #060e1a59,0 0 0 1px #f8dfac40;
+}
+.review-sheet[data-series="A"]{
+  --back:url('./art/tarot/A.webp');--trim:#9e834c;--detail:#675383;--sigil:"☾";
+}
+.review-sheet[data-card="A1"]{--front:url('./art/tarot/A1.webp')}
+.review-sheet[data-card="A2"]{--front:url('./art/tarot/A2.webp')}
+.review-sheet[data-card="A3"]{--front:url('./art/tarot/A3.webp')}
+.review-sheet[data-card="A4"]{--front:url('./art/tarot/A4.webp')}
+.review-sheet[data-series="B"]{
+  --back:url('./art/tarot/B.webp');--trim:#958057;--detail:#535e37;--sigil:"✧";
+}
+.review-sheet[data-card="B1"]{--front:url('./art/tarot/B1.webp')}
+.review-sheet[data-card="B2"]{--front:url('./art/tarot/B2.webp')}
+.review-sheet[data-card="B3"]{--front:url('./art/tarot/B3.webp')}
+.review-sheet[data-card="B4"]{--front:url('./art/tarot/B4.webp')}
+.review-sheet[data-series="C"]{
+  --back:url('./art/tarot/C.webp');--trim:#ad825e;--detail:#89432d;--sigil:"❀";
+}
+.review-sheet[data-card="C1"]{--front:url('./art/tarot/C1.webp')}
+.review-sheet[data-card="C2"]{--front:url('./art/tarot/C2.webp')}
+.review-sheet[data-card="C3"]{--front:url('./art/tarot/C3.webp')}
+.review-sheet[data-card="C4"]{--front:url('./art/tarot/C4.webp')}
+[data-theme=moonroom] .review-sheet[data-series="A"]{
+  --back:url('./art/tarot/D.webp');--trim:#c5a166;--detail:#ffda97;--sigil:"☾";
+}
+[data-theme=moonroom] .review-sheet[data-card="A1"]{--front:url('./art/tarot/D1.webp')}
+[data-theme=moonroom] .review-sheet[data-card="A2"]{--front:url('./art/tarot/D2.webp')}
+[data-theme=moonroom] .review-sheet[data-card="A3"]{--front:url('./art/tarot/D3.webp')}
+[data-theme=moonroom] .review-sheet[data-card="A4"]{--front:url('./art/tarot/D4.webp')}
+[data-theme=moonroom] .review-sheet[data-series="B"]{
+  --back:url('./art/tarot/E.webp');--trim:#acb779;--detail:#e6eaa8;--sigil:"✧";
+}
+[data-theme=moonroom] .review-sheet[data-card="B1"]{--front:url('./art/tarot/E1.webp')}
+[data-theme=moonroom] .review-sheet[data-card="B2"]{--front:url('./art/tarot/E2.webp')}
+[data-theme=moonroom] .review-sheet[data-card="B3"]{--front:url('./art/tarot/E3.webp')}
+[data-theme=moonroom] .review-sheet[data-card="B4"]{--front:url('./art/tarot/E4.webp')}
+[data-theme=moonroom] .review-sheet[data-series="C"]{
+  --back:url('./art/tarot/F.webp');--trim:#b0a4cc;--detail:#edd9ff;--sigil:"✧";
+}
+[data-theme=moonroom] .review-sheet[data-card="C1"]{--front:url('./art/tarot/F1.webp')}
+[data-theme=moonroom] .review-sheet[data-card="C2"]{--front:url('./art/tarot/F2.webp')}
+[data-theme=moonroom] .review-sheet[data-card="C3"]{--front:url('./art/tarot/F3.webp')}
+[data-theme=moonroom] .review-sheet[data-card="C4"]{--front:url('./art/tarot/F4.webp')}
 .review-front{
-  position:absolute;inset:71% 8% 5%;display:flex;flex-direction:column;
+  position:absolute;inset:73% 8% 4%;display:flex;flex-direction:column;
   align-items:center;text-align:center;overflow:auto;line-height:1.18;
 }
-.dream .review-front{top:74%;bottom:6%}
-.review-front.extended{top:40%;background:#fff6e7f5;border-radius:10px;padding:10px}
+.review-front.extended{top:40%;background:var(--paper);border-radius:10px;padding:10px}
 .review-front>:first-child{margin-top:auto;max-width:100%;flex:none}
 .review-front>:last-child{margin-bottom:auto}
 .review-front .recall-cn{
@@ -58,51 +99,22 @@
   text-wrap:balance;line-break:strict;
 }
 .review-front .word{font-weight:500}
-.review-front .ipa{font-size:15px;color:#674e39;margin-top:4px;font-style:italic;flex:none}
-.review-front .speak,.review-front .recall-gap span{color:#986a36}
+.review-front .ipa{font-size:15px;color:var(--ink2);margin-top:4px;font-style:italic;flex:none}
+.review-front .speak,.review-front .recall-gap span{color:var(--detail)}
 #btnReveal{background:none;color:var(--ink2);border:0;letter-spacing:.08em}
 @media(prefers-reduced-motion:no-preference){
   .review-sheet.revealed{animation:turn-card .26s ease-out}
   @keyframes turn-card{from{transform:rotateY(82deg)}}
 }
 .review-sheet .speak{padding:6px}
-/* 牌背沿用正面的水彩原图，圆形小像定位到各张牌上的兔子。 */
-.stars{--trim:#c1893e;--detail:#87521d;--sigil:"☾";--portrait:17% 14%}
-.stars.cell-1{--portrait:83% 16%}
-.stars.cell-2{--portrait:15% 74%}
-.stars.cell-3{--portrait:89% 74%}
-.dream{--trim:#bd9357;--detail:#486184;--sigil:"✧";--portrait:15% 20%}
-.dream.cell-1{--portrait:91% 18%}
-.dream.cell-2{--portrait:15% 76%}
-.dream.cell-3{--portrait:78% 81%}
-.garden{--trim:#9b9c60;--detail:#616b36;--sigil:"❀";--portrait:13% 11%}
-.garden.cell-1{--portrait:84% 10%}
-.garden.cell-2{--portrait:16% 68%}
-.garden.cell-3{--portrait:83% 68%}
-.review-sheet.revealed{
-  --ink:#4f3826;--ink2:#705642;--accent:var(--detail);--half-ink:var(--detail);
-  --paper:#fff6e7;--line:#d8c6a5;--edge:var(--trim);
-  color:var(--ink);
-  background:radial-gradient(ellipse at center,#fffaf0,transparent 80%),var(--paper);
-  box-shadow:inset 0 0 0 6px var(--paper),inset 0 0 0 7px var(--trim),
-    inset 0 0 0 10px var(--paper),inset 0 0 0 11px var(--line),0 10px 20px #24140524;
-}
-.review-sheet.revealed::before,.review-sheet.revealed::after{
-  content:"";position:absolute;left:0;right:0;height:0;padding-top:10%;
-  background:var(--scene) no-repeat 0 0/200% auto;pointer-events:none;
-}
-.review-sheet.revealed::before{top:0;border-radius:16px 16px 0 0;mask-image:linear-gradient(black 60%,transparent)}
-.review-sheet.revealed::after{bottom:0;border-radius:0 0 16px 16px;background-position:0 47.25%;mask-image:linear-gradient(transparent,black 35%)}
-.dream.revealed::after{background-position:0 48.25%}
 .review-scroll{
-  position:absolute;inset:6.5% 5% 7%;overflow-y:auto;overscroll-behavior:contain;
-  padding:9px 3%;scrollbar-width:thin;scrollbar-color:var(--line) transparent;
+  position:absolute;inset:11% 9%;overflow-y:auto;overscroll-behavior:contain;
+  padding:4px 3%;scrollbar-width:thin;scrollbar-color:var(--line) transparent;
 }
-.review-meta{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;text-align:center;font-size:13px;color:var(--detail);letter-spacing:.08em}
-.card-portrait{display:block;width:clamp(42px,6.5dvh,60px);aspect-ratio:1;border-radius:50%;
-  background:var(--scene) no-repeat var(--portrait)/394% auto;
-  box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--trim),0 0 0 6px var(--paper),0 0 0 7px var(--line)}
-.review-sheet .answer{text-align:center;padding-top:12px;animation:none}
+.review-meta{display:flex;justify-content:center;align-items:baseline;gap:9px;font-size:12px;color:var(--detail);letter-spacing:.06em}
+.review-meta span:first-child{flex:none}
+.review-meta span+span:not(:empty)::before{content:"·";margin-right:9px}
+.review-sheet .answer{text-align:center;padding-top:6px;animation:none}
 .review-sheet .answer .speak{color:var(--detail)}
 .review-sheet .answer .ipa{font-size:15px;color:var(--ink2);margin-top:3px;font-style:italic}
 .review-sheet .word svg{width:19px;height:19px}
@@ -119,7 +131,7 @@
 .review-ai{font-size:15px;line-height:1.7;margin-top:9px}
 .review-ai button,#retryWeak{background:none;border:1px solid var(--edge);border-radius:9px;font:15px var(--serif);color:var(--accent);width:100%;padding:11px;cursor:pointer}
 .review-ai{text-align:left}
-.review-ai button{border-radius:50px;background:#ffffff40}
+.review-ai button{border-radius:50px;background:transparent}
 .review-ai-title,.review-ai strong{display:block;margin:12px 0 3px;font-weight:500;font-size:13px;color:var(--half-ink)}
 .review-ai-title{border-top:1px solid var(--line);padding-top:12px;color:var(--accent);font-size:17px}
 .review .s-foot{border:none;padding:4px 21px calc(20px + env(safe-area-inset-bottom))}

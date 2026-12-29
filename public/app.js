@@ -627,9 +627,9 @@ function cardFace(it){
   var prompt = mode === 'gap' ? '<div class="recall-gap">'+esc(gap).replace(/_{2,}/g,'<span>____</span>')+'</div>' :
     mode === 'cn' ? '<div class="recall-cn">'+esc(it.cn)+'</div>' : cardWord(it);
   var card = ses.deck[ses.idx % ses.deck.length];
-  var series = ['stars','dream','garden'][Math.floor(card / 4)];
+  var series = 'ABC'[Math.floor(card / 4)];
   return '<div class="recall-modes" role="group" aria-label="回忆方式">'+modes+'</div>'+
-    '<article class="review-sheet '+series+' cell-'+(card%4)+'">'+
+    '<article class="review-sheet" data-series="'+series+'" data-card="'+series+(card%4+1)+'">'+
       '<div class="review-front">'+prompt+'</div></article>';
 }
 function cardWord(it){
@@ -651,7 +651,7 @@ function cardGrades(it){
 }
 function answerHtml(it){
   return '<div class="review-meta"><span>'+esc(it.type)+'</span>'+
-    '<span class="card-portrait" aria-hidden="true"></span><span>'+esc(it.tc)+'</span></div>'+
+    '<span>'+esc(it.tc)+'</span></div>'+
     '<div class="answer">'+cardWord(it)+'<div class="cn">'+esc(it.cn)+'</div>'+
     (it.en ? '<div class="en">'+esc(it.en)+'</div>' : '')+
     '<div class="card-rule" aria-hidden="true"></div>'+
@@ -1271,7 +1271,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v65';
+if (appVersion) appVersion.textContent = 'Recite · v67';
 renderFilters();
 renderGrammar();
 renderAllTabs();
