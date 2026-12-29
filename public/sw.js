@@ -1,10 +1,10 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v53';
+var CACHE = 'bcz-v54';
 var ASSETS = [
   './today.css?v=53', './fonts/recite-song.woff',
   './art/peek.webp', './art/sun-watercolor.png', './art/moon-mask.svg',
   './', './index.html', './data.js', './ai.js', './notes.js', './app.js', './articles.js',
-  './manifest.json', './icon-192.png', './icon-512.png',
+  './manifest.json?v=54', './apple-touch-icon.png', './icon-192.png?v=54', './icon-512.png?v=54',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js',
   './fonts/eb-garamond-latin-400-normal.woff2',
   './fonts/eb-garamond-latin-400-italic.woff2',
