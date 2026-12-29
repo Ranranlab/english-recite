@@ -15,14 +15,23 @@ html[data-theme="raingarden"]{
   content:"";display:inline-block;width:8px;height:11px;margin-right:7px;vertical-align:-1px;
   border-radius:8px 0;background:linear-gradient(135deg,#A9C0AE,#6F8F79);transform:rotate(-28deg);
 }
-[data-theme="raingarden"] .art-hero{width:min(290px,78vw,36svh)}
-[data-theme="raingarden"] .ornament{display:none}
 [data-theme="raingarden"] :is(#todayCount,#sNew){color:#008957;font-weight:600}
 [data-theme="raingarden"] #tab-today #btnStart{background-size:100% 2px}
-[data-theme="raingarden"] #tab-today .hero-cap{margin-top:14px}
-[data-theme="raingarden"] #tab-today .stats{
-  padding-bottom:17px;
-  border-bottom:1px solid var(--line);
+/* 两张小物带纸色底，柔化边缘并保留三套主题共用的占位。 */
+[data-theme="raingarden"] .ornament::before{
+  content:"";grid-area:1/1;height:100%;background:center/cover no-repeat;
+  mix-blend-mode:multiply;filter:brightness(1.07);
+  mask-image:radial-gradient(ellipse 60% 57%,black 66%,transparent);
+}
+[data-theme="raingarden"] .phases::before{
+  width:86px;background-image:url("./art/rain/ripples.webp");background-position:50% 56%;
+}
+[data-theme="raingarden"] .divider::before{
+  width:72px;background-image:url("./art/rain/seedling.webp");
+}
+[data-theme="raingarden"] .divider::after{
+  content:"";grid-area:1/1;width:204px;height:1px;
+  background:linear-gradient(90deg,transparent,#99b5a6 39%,transparent 39% 61%,#99b5a6 61%,transparent);
 }
 [data-theme="raingarden"] [data-decor]{mix-blend-mode:multiply;mask-image:radial-gradient(closest-side,black 70%,transparent)}
 [data-theme="raingarden"] .hero-cap b{color:var(--accent)}
