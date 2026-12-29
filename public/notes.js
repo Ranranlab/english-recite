@@ -231,7 +231,7 @@
       '</div>' +
       '<div class="ask-cn">' + escHtml(d.cn) + '</div>' +
       (d.detail ? '<div class="ask-detail">' + escHtml(d.detail) + '</div>' : '') +
-      (d.example && d.example.trim() !== String(sentence || '').trim() ? '<div class="ask-ex">' + escHtml(d.example) + speakBtnHtml(d.example) + '</div>' : '');
+      (d.example && d.example.replace(/[^a-z0-9]/gi,'').toLowerCase() !== String(sentence || '').replace(/[^a-z0-9]/gi,'').toLowerCase() ? '<div class="ask-ex">' + escHtml(d.example) + speakBtnHtml(d.example) + '</div>' : '');
   }
 
   function openAsk(selection, sentence, src) {
