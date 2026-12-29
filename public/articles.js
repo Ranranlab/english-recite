@@ -97,7 +97,9 @@
       lastAt: validIso(a.lastAt) ? a.lastAt : undefined,
       paras: paras,
       prog: prog,
-      done: done
+      done: done,
+      pos: (a.pos && (a.pos.mode === 'read' || a.pos.mode === 'list') && isFinite(a.pos.scroll))
+        ? { mode: a.pos.mode, scroll: Math.max(0, Math.min(1e6, +a.pos.scroll)) } : undefined
     };
   }
   function sanitizeArts(list) {
@@ -496,9 +498,26 @@
     document.getElementById('avMore').textContent = '⋯';
     document.getElementById('articleView').classList.add('open');
     document.body.style.overflow = 'hidden';
+    if (cur.pos) avMode = cur.pos.mode;
     renderAv();
+    if (cur.pos && cur.pos.scroll > 0) {
+      var bodyEl = document.getElementById('avBody');
+      requestAnimationFrame(function () { bodyEl.scrollTop = cur.pos.scroll; });
+    }
   }
+  var posTimer = null;
+  function savePos() {
+    if (!cur) return;
+    cur.pos = { mode: avMode, scroll: document.getElementById('avBody').scrollTop };
+    saveStore();
+  }
+  document.getElementById('avBody').addEventListener('scroll', function () {
+    if (!cur) return;
+    clearTimeout(posTimer);
+    posTimer = setTimeout(savePos, 400);
+  }, { passive: true });
   function closeArticle() {
+    savePos();
     document.getElementById('articleView').classList.remove('open');
     document.body.style.overflow = '';
     cur = null;
