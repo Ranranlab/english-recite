@@ -1,5 +1,5 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v70';
+var CACHE = 'bcz-v71';
 var ASSETS = [
   './today.css?v=65', './review.css?v=67', './fonts/recite-song.woff', './fonts/recall-song.woff',
   './art/peek.webp', './art/sun-watercolor.png', './art/moon-vine.webp',
