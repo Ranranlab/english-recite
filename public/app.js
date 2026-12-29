@@ -549,7 +549,7 @@ function shuffle(a){
   }
   return a;
 }
-function startSession(mode, ids){
+function startSession(mode, ids, practice){
   var queue = ids ? ids.slice() : dueIds();
   var extra = false;
   if (!queue.length) {
@@ -559,11 +559,18 @@ function startSession(mode, ids){
   if (mode === 'spell') queue = shuffle(queue);
   ses = { mode: mode, queue: queue, idx: 0, extra: extra, revealed: false,
           stat: { '生': 0, '半熟': 0, '熟': 0 }, right: 0, wrong: 0 };
+  ses.total = queue.length;
+  if (mode === 'card') ses.deck = shuffle(Array.from({length:12}, function(_,i){ return i; }));
+  ses.practice = !!practice;
+  ses.seen = new Set();
+  ses.weak = new Set(practice ? queue : []);
+  sessionEl.classList.toggle('review', mode === 'card');
   sessionEl.classList.add('open');
   document.body.style.overflow = 'hidden';
   renderSes();
 }
 function closeSes(){
+  if (ses && ses.cardObserver) ses.cardObserver.disconnect();
   sessionEl.classList.remove('open');
   document.body.style.overflow = '';
   ses = null;
@@ -571,18 +578,20 @@ function closeSes(){
 }
 document.getElementById('sClose').addEventListener('click', closeSes);
 function sesHeader(){
-  var n = ses.queue.length;
-  var p = n ? (ses.idx / n * 100) : 0;
+  var n = ses.total;
+  var done = ses.mode === 'card' && !ses.practice ? ses.seen.size : ses.idx;
+  var p = n ? (done / n * 100) : 0;
   document.getElementById('sProgress').style.width = p + '%';
-  document.getElementById('sCount').textContent = Math.min(ses.idx + 1, n) + '/' + n;
+  document.getElementById('sCount').textContent = Math.min(done + (ses.seen.has(ses.queue[ses.idx]) ? 0 : 1), n) + '/' + n;
 }
 function renderSes(){
+  if (ses.cardObserver) ses.cardObserver.disconnect();
   if (ses.idx >= ses.queue.length) { renderDone(); return; }
   sesHeader();
   ses.revealed = false;
   var it = MAP[ses.queue[ses.idx]];
   document.getElementById('sBody').innerHTML = (ses.mode === 'spell' ? spellFace(it) : cardFace(it));
-  document.getElementById('sFoot').innerHTML = (ses.mode === 'spell' ? spellFoot() : cardFoot(it));
+  document.getElementById('sFoot').innerHTML = (ses.mode === 'spell' ? spellFoot() : cardFoot());
   bindSes(it);
   var body = document.getElementById('sBody');
   body.scrollTop = 0;
@@ -595,32 +604,157 @@ function speakBtn(text){
   if (!HAS_TTS) return '';
   return '<button class="speak" data-say="' + esc(text.replace(/"/g, '')) + '" aria-label="朗读">' + SPEAK_SVG + '</button>';
 }
+var recallModes = {en:'看英忆中', cn:'看中忆英', gap:'语境填空'};
+var recallMode = 'en';
+try {
+  var pref = localStorage.getItem('bcz_recall');
+  if (Object.prototype.hasOwnProperty.call(recallModes, pref)) recallMode = pref;
+} catch (e) {}
+
 function cardFace(it){
-  var long = it.term.length > 16 ? ' long' : '';
-  return '<div class="face card fill">' +
-    '<div class="kind">' + esc(it.type) + ' · ' + esc(it.tc) + '</div>' +
-    '<div class="word' + long + '">' + esc(it.term) + speakBtn(it.term) + '</div>' +
-    ipaLine(it) +
-    '<div class="hint" id="hintBox">' + clozeHtml(it) + '</div>' +
-    '<div id="answerBox"></div>' +
-    '</div>';
+  var target = new RegExp('(^|[^a-z0-9])' + escRe(it.term) + '(?=$|[^a-z0-9])','ig');
+  var gap = it.cloze || '';
+  if (!/_{2,}/.test(gap)) gap = (it.ex || '').replace(target, '$1____');
+  var hasGap = /_{2,}/.test(gap) && /[a-z]/i.test(gap) && !target.test(gap);
+  var mode = recallMode;
+  if (mode === 'gap' && !hasGap) mode = it.cn ? 'cn' : 'en';
+  if (mode === 'cn' && !it.cn) mode = 'en';
+  var modes = Object.keys(recallModes).map(function(key){
+    var unavailable = (key === 'gap' && !hasGap) || (key === 'cn' && !it.cn);
+    return '<button data-recall="'+key+'" aria-pressed="'+(mode===key)+'"'+
+      (unavailable ? ' disabled' : '')+'>'+recallModes[key]+'</button>';
+  }).join('');
+  var prompt = mode === 'gap' ? '<div class="recall-gap">'+esc(gap).replace(/_{2,}/g,'<span>____</span>')+'</div>' :
+    mode === 'cn' ? '<div class="recall-cn">'+esc(it.cn)+'</div>' : cardWord(it);
+  var card = ses.deck[ses.idx % ses.deck.length];
+  var series = ['stars','dream','garden'][Math.floor(card / 4)];
+  return '<div class="recall-modes" role="group" aria-label="回忆方式">'+modes+'</div>'+
+    '<article class="review-sheet '+series+' cell-'+(card%4)+'">'+
+      '<div class="review-front">'+prompt+'</div></article>';
 }
-function cardFoot(it){
-  return '<button class="btn btn-primary reveal-btn" id="btnReveal">看答案</button>' +
-    '<div class="grade" id="gradeBox">' +
-      '<button class="g1" data-st="生"><b>生</b><small>明天</small></button>' +
-      '<button class="g2" data-st="半熟"><b>半熟</b><small>3 天后</small></button>' +
-      '<button class="g3" data-st="熟"><b>熟</b><small>' + intervalFor(it && S.items[it.id] ? S.items[it.id].streak : 0, '熟').days + ' 天后</small></button>' +
-    '</div>';
+function cardWord(it){
+  return '<div class="word'+(it.term.length>16?' long':'')+'">'+esc(it.term)+speakBtn(it.term)+'</div>'+ipaLine(it);
+}
+function cardFoot(){
+  return '<button class="btn btn-primary reveal-btn" id="btnReveal">✧　'+
+    (ses.practice || ses.seen.has(ses.queue[ses.idx]) ? '本轮回练 · ' : '')+'轻触牌面翻卡　✧</button>';
+}
+function cardGrades(it){
+  if (ses.practice || ses.seen.has(it.id)) {
+    return '<div class="grade show" id="gradeBox"><button class="g1" data-retry="keep">还不熟</button>'+
+      '<button class="g3" data-retry="clear">想起来了</button></div>';
+  }
+  return '<div class="grade show" id="gradeBox">' +
+    '<button class="g1" data-st="生"><b>生</b><small>稍后再练 · 明天</small></button>' +
+    '<button class="g2" data-st="半熟"><b>半熟</b><small>轮末再练 · 3 天</small></button>' +
+    '<button class="g3" data-st="熟"><b>熟</b><small>'+intervalFor(S.items[it.id].streak,'熟').days+' 天后</small></button></div>';
 }
 function answerHtml(it){
-  return '<div class="answer">' +
-    '<div class="cn">' + esc(it.cn) + '</div>' +
-    '<div class="en">' + esc(it.en) + '</div>' +
-    '<div class="ex">' + highlight(it.ex, it.term) + speakBtn(it.ex) + '</div>' +
-    '<div class="note">' + esc(it.note) + '</div>' +
-    '<div class="meta"><span>标签：' + esc(it.tags.join(' / ')) + '</span><span>原片 ' + esc(it.tc) + '</span><span>已复习 ' + S.items[it.id].reps + ' 次</span></div>' +
-    '</div>';
+  return '<div class="review-meta"><span>'+esc(it.type)+'</span><span>'+esc(it.tc)+'</span></div>'+
+    '<div class="answer">'+cardWord(it)+'<div class="cn">'+esc(it.cn)+'</div>'+
+    (it.en ? '<div class="en">'+esc(it.en)+'</div>' : '')+
+    (it.ex ? '<div class="ex">'+highlight(it.ex,it.term)+speakBtn(it.ex)+'</div>' : '')+
+    (it.note ? '<div class="note">'+esc(it.note)+'</div>' : '')+
+    '<div class="review-ai"></div>'+
+    '<div class="meta">'+esc(it.tags.join(' / '))+' · 已复习 '+S.items[it.id].reps+' 次</div></div>';
+}
+function bindCardAI(box,it){
+  function paint(data){
+    var fields = [['translation','原句译文'],['sense','语境释义'],['pattern','常用搭配'],
+      ['example','换个场景'],['exampleCn',''],['tip','记忆提示']];
+    box.innerHTML = '<div class="review-ai-title">AI 讲解</div>'+fields.map(function(pair){
+      var value = data[pair[0]];
+      return value ? '<div>'+(pair[1]?'<strong>'+pair[1]+'</strong>':'')+esc(value)+'</div>' : '';
+    }).join('');
+  }
+  var hit = AI.cachedCard(it);
+  if (hit) { paint(hit); return; }
+  box.innerHTML = '<button type="button">✧　AI 讲解</button><div role="status"></div>';
+  var btn = box.querySelector('button');
+  btn.onclick = function(){
+    btn.disabled = true;
+    btn.textContent = '正在讲解…';
+    box.lastChild.textContent = '';
+    AI.explainCard(it).then(function(data){
+      if (!box.isConnected) return;
+      paint(data);
+      box.scrollIntoView({block:'nearest'});
+    }).catch(function(err){
+      btn.disabled = false;
+      btn.textContent = '重新获取讲解';
+      box.lastChild.textContent = err.message || '暂时无法获取讲解';
+    });
+  };
+}
+function bindCard(it){
+  var sheet = document.querySelector('#sBody .review-sheet');
+  var front = sheet.querySelector('.review-front');
+  function fitPrompt(){
+    if (!front.isConnected) return;
+    front.classList.remove('extended');
+    for (var size = 30; size >= 16; size -= 2) {
+      front.style.fontSize = size + 'px';
+      if (front.scrollHeight <= front.clientHeight) return;
+    }
+    // 长例句使用可滚动的纸面，保留可读字号。
+    front.classList.add('extended');
+  }
+  fitPrompt();
+  if (document.fonts) document.fonts.ready.then(fitPrompt);
+  if (window.ResizeObserver) {
+    var observer = new ResizeObserver(fitPrompt);
+    observer.observe(sheet);
+    ses.cardObserver = observer;
+  }
+  sheet.querySelectorAll('[data-say]').forEach(function(btn){
+    btn.onclick = function(){ speak(btn.dataset.say, undefined, btn); };
+  });
+  document.querySelectorAll('#sBody [data-recall]').forEach(function(btn){
+    btn.onclick = function(){
+      recallMode = btn.dataset.recall;
+      try { localStorage.setItem('bcz_recall',recallMode); } catch (e) {}
+      renderSes();
+    };
+  });
+  function reveal(){
+    if (ses.revealed) return;
+    ses.revealed = true;
+    sheet.onclick = null;
+    if (ses.cardObserver) ses.cardObserver.disconnect();
+    sheet.classList.add('revealed');
+    sheet.innerHTML = answerHtml(it);
+    document.querySelector('#sBody .recall-modes').remove();
+    document.getElementById('sBody').scrollTop = 0;
+    document.getElementById('sFoot').innerHTML = cardGrades(it);
+    sheet.querySelectorAll('[data-say]').forEach(function(btn){
+      btn.onclick = function(){ speak(btn.dataset.say, undefined, btn); };
+    });
+    bindCardAI(sheet.querySelector('.review-ai'),it);
+    document.getElementById('gradeBox').onclick = function(e){
+      var btn = e.target.closest('button');
+      if (!btn) return;
+      var st = btn.dataset.st;
+      // 每个词每轮仅首次评分写入长期进度，回练不重复计分。
+      if (st) {
+        grade(it.id,st);
+        ses.seen.add(it.id);
+        ses.stat[st]++;
+        if (st !== '熟') {
+          ses.weak.add(it.id);
+          var pos = st === '生' ? ses.idx + 4 : ses.queue.length;
+          ses.queue.splice(pos,0,it.id);
+        }
+      } else if (btn.dataset.retry === 'clear') {
+        ses.weak.delete(it.id);
+      }
+      ses.idx++;
+      renderSes();
+    };
+  }
+  document.getElementById('btnReveal').onclick = reveal;
+  sheet.onclick = function(e){
+    if (!e.target.closest('button') && !String(window.getSelection())) reveal();
+  };
 }
 function spellFace(it){
   return '<div class="face card">' +
@@ -651,35 +785,8 @@ function isRight(it, input){
   return ok || norm(it.term) === v;
 }
 function bindSes(it){
-  document.querySelectorAll('[data-say]').forEach(function(b){
-    b.addEventListener('click', function(e){
-      e.stopPropagation();
-      speak(b.getAttribute('data-say'), undefined, b);
-    });
-  });
   if (ses.mode === 'card') {
-    document.getElementById('btnReveal').addEventListener('click', function(){
-      ses.revealed = true;
-      document.getElementById('hintBox').style.display = 'none';
-      document.getElementById('answerBox').innerHTML = answerHtml(it);
-      document.querySelectorAll('#answerBox [data-say]').forEach(function(b){
-        b.addEventListener('click', function(e){
-          e.stopPropagation();
-          speak(b.getAttribute('data-say'), undefined, b);
-        });
-      });
-      document.getElementById('btnReveal').style.display = 'none';
-      document.getElementById('gradeBox').classList.add('show');
-    });
-    document.querySelectorAll('#gradeBox [data-st]').forEach(function(b){
-      b.addEventListener('click', function(){
-        var st = b.getAttribute('data-st');
-        grade(it.id, st);
-        ses.stat[st]++;
-        ses.idx++;
-        renderSes();
-      });
-    });
+    bindCard(it);
   } else {
     var input = document.getElementById('spellInput');
     var check = document.getElementById('btnCheck');
@@ -719,7 +826,9 @@ function bindSes(it){
 function renderDone(){
   document.getElementById('sProgress').style.width = '100%';
   var st = ses.stat;
-  var total = ses.queue.length;
+  var total = ses.total;
+  document.getElementById('sCount').textContent = ses.total + '/' + ses.total;
+  document.getElementById('sBody').scrollTop = 0;
   var body;
   if (ses.mode === 'spell') {
     body = '<div class="done">' +
@@ -735,15 +844,19 @@ function renderDone(){
         '<button class="btn btn-primary" id="btnDoneAgain" style="flex:1">再练一轮</button></div>' +
       '</div>';
   } else {
+    var retries = ses.practice ? total : st['生'] + st['半熟'];
     body = '<div class="done">' +
       '<div class="badge-ok">' + CHECK_SVG + '</div>' +
       window.DECOR_LAZY.img('candle','done-art') + '<h2>本轮完成</h2>' +
-      '<p>' + (ses.extra ? '今天没有到期词条，这是加练的一轮' : '共背了 ' + total + ' 条，已排好下次复习') + '</p>' +
-      '<div class="nums">' +
-        '<div><b style="color:var(--red)">' + st['生'] + '</b><span>生 · 明天</span></div>' +
-        '<div><b style="color:var(--amber)">' + st['半熟'] + '</b><span>半熟 · 3 天</span></div>' +
-        '<div><b style="color:var(--primary)">' + st['熟'] + '</b><span>熟 · 递增</span></div>' +
-      '</div>' +
+      '<p>共练了 ' + total + ' 个词条' +
+      (ses.practice ? ' · 回练不重复计分' : ' · 已安排下次复习') + '</p>' +
+      (ses.practice ? '' : '<div class="nums">' +
+        '<div><b>' + st['生'] + '</b><span>生</span></div>' +
+        '<div><b>' + st['半熟'] + '</b><span>半熟</span></div>' +
+        '<div><b>' + st['熟'] + '</b><span>熟</span></div></div>') +
+      (retries ? '<p>回练了 ' + retries + ' 条，想起了 ' + (retries - ses.weak.size) + ' 条</p>' : '') +
+      (ses.weak.size ? '<button class="btn btn-ghost" id="retryWeak">重温还不熟的 ' + ses.weak.size + ' 条</button>'
+        : retries ? '' : '<p>这一轮都想起来了。</p>') +
       '<div class="acts"><button class="btn btn-ghost" id="btnDoneBack" style="flex:1">返回首页</button>' +
         '<button class="btn btn-primary" id="btnDoneAgain" style="flex:1">再来一轮</button></div>' +
       '</div>';
@@ -751,6 +864,8 @@ function renderDone(){
   document.getElementById('sBody').innerHTML = body;
   window.DECOR_LAZY.hydrate(document.getElementById('sBody'));
   document.getElementById('sFoot').innerHTML = '<div style="text-align:center;font-size:13px;color:var(--muted)">已连续打卡 ' + clampCount(S.streak.days) + ' 天</div>';
+  var retry = document.getElementById('retryWeak');
+  if (retry) retry.onclick = function(){ startSession('card', Array.from(ses.weak), true); };
   document.getElementById('btnDoneBack').addEventListener('click', closeSes);
   document.getElementById('btnDoneAgain').addEventListener('click', function(){
     var mode = ses.mode;

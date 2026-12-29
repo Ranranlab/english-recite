@@ -1,0 +1,101 @@
+/* 复习卡与首页共用纸色、宋体和水彩插图 */
+#session.review{
+  --serif:"EB Garamond","Recite Song","Songti SC","Noto Serif CJK SC","SimSun",serif;
+  --sans:var(--serif);
+  --paper:#fffdf8;
+  --edge:#e4d8c3;
+  font-family:var(--serif);
+}
+[data-theme=moonroom] #session.review{--paper:#2b3a44;--edge:#52616a}
+.review .s-body{padding:8px 21px 16px;gap:20px}
+.review .s-count,.review .s-close{font-size:15px;color:var(--ink2)}
+.recall-modes{
+  display:flex;flex:none;justify-content:center;gap:clamp(12px,6vw,36px);
+}
+.recall-modes button{
+  background:transparent;border:none;border-bottom:1px solid transparent;
+  font:14px var(--serif);color:var(--ink2);padding:8px 2px;letter-spacing:.06em;cursor:pointer;
+}
+.recall-modes button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+.recall-modes button:disabled{opacity:.45;cursor:default}
+.review-sheet{
+  position:relative;flex:1 0 auto;display:flex;flex-direction:column;
+  border:1px solid var(--edge);border-radius:16px;
+  padding:23px clamp(18px,6vw,32px);overflow-wrap:anywhere;
+  background:var(--paper);box-shadow:inset 0 0 0 5px var(--paper),inset 0 0 0 6px var(--line2),0 6px 18px #39260c0a;
+}
+.review-sheet:not(.revealed){cursor:pointer;user-select:none;-webkit-user-select:none}
+.review-meta{font-size:13px;color:var(--ink2);letter-spacing:.1em}
+.review-meta{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.review-meta span:first-child{flex:none;color:var(--half-ink)}
+.review-meta span:last-child{text-align:right}
+
+/* 三幅四宫格原画。星月与花园的横向分隔线略高于中央。 */
+.review .s-body{align-items:center;gap:10px}
+.review-sheet.revealed,.review .done{width:100%}
+.review-sheet:not(.revealed){
+  flex:none;width:min(100%,40vh,386px);width:min(100%,40dvh,386px);
+  aspect-ratio:2/3;margin:auto;padding:0;border:none;border-radius:4%/3%;
+  background:#fff6e7 var(--scene) no-repeat 0 0/200% 204.4%;
+  box-shadow:0 10px 20px #24140524,0 2px 4px #24140522;color:#513523;
+}
+.stars{--scene:url('./art/stars.webp')}
+.dream{--scene:url('./art/dream.webp');--bottom:100%}
+.garden{--scene:url('./art/garden.webp')}
+.review-sheet.dream:not(.revealed){background-size:200% 200%}
+.review-sheet.cell-1:not(.revealed){background-position:100% 0}
+.review-sheet.cell-2:not(.revealed){background-position:0 var(--bottom,97.8%)}
+.review-sheet.cell-3:not(.revealed){background-position:100% var(--bottom,97.8%)}
+[data-theme=moonroom] .review-sheet:not(.revealed){filter:brightness(.84) saturate(.92)}
+.review-front{
+  position:absolute;inset:71% 8% 5%;display:flex;flex-direction:column;
+  align-items:center;text-align:center;overflow:auto;line-height:1.18;
+}
+.dream .review-front{top:74%;bottom:6%}
+.review-front.extended{top:40%;background:#fff6e7f5;border-radius:10px;padding:10px}
+.review-front>:first-child{margin-top:auto;max-width:100%;flex:none}
+.review-front>:last-child{margin-bottom:auto}
+.review-front .word{font-weight:500}
+.review-front .ipa{font-size:15px;color:#674e39;margin-top:4px;font-style:italic;flex:none}
+.review-front .speak,.review-front .recall-gap span{color:#986a36}
+#btnReveal{background:none;color:var(--ink2);border:0;letter-spacing:.08em}
+@media(prefers-reduced-motion:no-preference){
+  .review-sheet.revealed{animation:turn-card .26s ease-out}
+  @keyframes turn-card{from{transform:perspective(1000px) rotateY(82deg)}}
+}
+.review-sheet .speak{padding:6px}
+.review-sheet .answer .speak{color:var(--half-ink)}
+.review-sheet .answer .ipa{font-size:15px;color:var(--ink2);margin-top:10px;font-style:italic}
+.review-sheet .word svg{width:19px;height:19px}
+.recall-guide{margin-top:26px;color:var(--ink2);font-size:13px;letter-spacing:.08em}
+.review-sheet.revealed{padding-bottom:26px}
+.review-sheet .answer{padding-top:23px}
+.review-sheet .answer .word{font-size:29px}
+.review-sheet .answer .cn{font-size:18px;margin-top:12px;color:var(--accent)}
+.review-sheet .answer .en{font-size:17px;color:var(--ink2);line-height:1.4}
+.review-sheet .answer .ex{font-size:19px;border-top:1px solid var(--line);padding-top:15px;line-height:1.5;color:var(--ink)}
+.review-sheet .answer .note{border:none;background:var(--focus-bg);padding:12px 14px;border-radius:8px;line-height:1.7}
+.review-sheet .note::before{content:"记忆笔记";font-size:12px;letter-spacing:.12em;color:var(--half-ink)}
+.review-sheet .answer .meta{color:var(--ink2);font-size:12px}
+.review-ai{font-size:15px;line-height:1.7;margin-top:14px}
+.review-ai button,#retryWeak{background:none;border:1px solid var(--edge);border-radius:9px;font:15px var(--serif);color:var(--accent);width:100%;padding:11px;cursor:pointer}
+.review-ai-title,.review-ai strong{display:block;margin:12px 0 3px;font-weight:500;font-size:13px;color:var(--half-ink)}
+.review-ai-title{border-top:1px solid var(--line);padding-top:12px;color:var(--accent);font-size:17px}
+.review .s-foot{border:none;padding:4px 21px calc(20px + env(safe-area-inset-bottom))}
+.review .reveal-btn,.review .grade button{border-radius:10px;font:16px var(--serif)}
+.review .grade button{background:var(--paper);min-height:54px;justify-content:center;color:var(--ink)}
+.review .grade button small{font-size:11px;letter-spacing:0;color:var(--ink2)}
+.review .grade .g2 b{color:var(--half-ink)}
+.review .grade .g3 b{color:var(--ok-ink)}
+@media(max-height:660px){
+  .review .s-body{gap:10px}
+  .review .s-top{padding-bottom:4px}
+}
+@media(prefers-reduced-motion:reduce){.review .answer{animation:none}}
+[data-theme=moonroom] .review .done-art{mix-blend-mode:lighten}
+.review .done .done-art{width:clamp(92px,17dvh,144px)}
+.review .done p,.review .done .nums span{color:var(--ink2)}
+.review .done .nums{margin:22px 0}
+.review .done .acts{margin-top:14px}
+.review .done .acts .btn{border-radius:9px}
+.review .done #retryWeak{margin-top:12px}
