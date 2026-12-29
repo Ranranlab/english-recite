@@ -1259,7 +1259,15 @@ fillAiSettings();
     sc.onload = fill;
     document.head.appendChild(sc);
   }
+  var artTheme;
   function syncArt(effective) {
+    // 跨主题时先清掉旧图，避免加载期间用新主题的混合模式显示旧底色。
+    if (artTheme && artTheme !== effective) {
+      document.querySelectorAll("#heroImg, img[data-decor]").forEach(function (el) {
+        el.removeAttribute("src");
+      });
+    }
+    artTheme = effective;
     loadHero(effective, scene);
     if (effective === 'moonroom') loadOrn();
     if (window.DECOR_LAZY && window.DECOR_LAZY.refresh) window.DECOR_LAZY.refresh();
@@ -1280,7 +1288,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v84';
+if (appVersion) appVersion.textContent = 'Recite · v85';
 renderFilters();
 renderGrammar();
 renderAllTabs();
