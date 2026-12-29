@@ -47,9 +47,34 @@
 [data-theme="sunroom"] #heroImg[data-scene="3"]{transform:translate(-1%,.5%) scale(.925)}
 [data-theme="sunroom"] #heroImg[data-scene="4"]{transform:translate(.6%,.5%)}
 [data-theme="sunroom"] #heroImg[data-scene="5"]{transform:translate(-2.2%,.8%) scale(1.025)}
+/* 夜景底部沿窗台淡出，灯光和纸色延伸到页面背景。 */
+[data-theme="moonroom"] .art-hero{
+  --light-x:79%;
+  --light-alpha:.15;
+}
+[data-theme="moonroom"] .art-hero::before{
+  content:"";
+  position:absolute;
+  inset:0 -6% -5%;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse 17% 9% at var(--light-x) 82%,rgba(255,203,131,var(--light-alpha)),transparent),
+    radial-gradient(ellipse 39% 9% at 54% 84%,rgba(209,190,159,.12),transparent),
+    radial-gradient(ellipse 46% 13% at 43% 82%,rgba(133,155,178,.12),transparent);
+}
+[data-theme="moonroom"] .art-hero:has([data-scene="4"]),
+[data-theme="moonroom"] .art-hero:has([data-scene="5"]){
+  --light-x:36%;
+  --light-alpha:.07;
+}
 [data-theme="moonroom"] #heroImg{
-  -webkit-mask:url("./art/moon-mask.svg") center/contain no-repeat;
-  mask:url("./art/moon-mask.svg") center/contain no-repeat;
+  --feather:radial-gradient(ellipse 90% 51% at 49% 42%,#000 79%,rgba(0,0,0,.94) 84%,rgba(0,0,0,.42) 93%,transparent 98%);
+  --edges:url("./art/moon-mask.svg"),var(--feather);
+  -webkit-mask-image:var(--edges);
+  -webkit-mask-composite:source-in;
+  mask-image:var(--edges);
+  mask-composite:intersect;
+  mix-blend-mode:lighten;
 }
 .ornament{display:grid;grid-template-rows:100%;place-items:center}
 /* 同一张透明水彩图，上半是麦穗，下半是分隔线。 */
