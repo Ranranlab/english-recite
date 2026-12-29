@@ -403,9 +403,15 @@ function renderToday(){
     EW[now.getDay()] + ' · ' + EM[now.getMonth()] + ' ' + now.getDate();
   var due = dueIds();
   var c = counts();
-  document.getElementById('todayCount').textContent = due.length;
-  document.getElementById('todayPending').hidden = !due.length;
-  document.getElementById('todayDone').hidden = !!due.length;
+  // 旧版 PWA 可能仍有副标题。不要依赖某个版本的标题子节点来渲染队列。
+  var oldLabel = document.querySelector('#tab-today .hero-meta');
+  if (oldLabel) oldLabel.remove();
+  var title = document.querySelector('#tab-today .big-title');
+  if (title) {
+    title.innerHTML = due.length
+      ? '今天，<span id="todayCount">' + due.length + '</span> 条在等你。'
+      : '今天复习完了。';
+  }
   document.getElementById('btnStart').textContent = due.length ? '开始背诵 →' : '加练一轮 →';
   var date = today();
   var overdue = due.filter(function(id){ return S.items[id].due < date; }).length;
@@ -429,7 +435,9 @@ function renderToday(){
       el.addEventListener('click', function(){ startSession('card', [el.getAttribute('data-open')]); });
     });
   }
-  document.getElementById('queueHint').textContent = overdue ? overdue + ' 条逾期' : '';
+  document.getElementById('queueHint').textContent = due.length
+    ? '共 ' + due.length + ' 条' + (overdue ? ' · ' + overdue + ' 条逾期' : '')
+    : '';
   var done = S.log[today()] || 0;
   document.getElementById('todayFoot').innerHTML = done
     ? '今天已经背了 <b style="color:var(--primary)">' + done + '</b> 条'
