@@ -224,14 +224,14 @@
       (sentence && sentence !== selection
         ? '<div class="ask-sent">' + escHtml(sentence) + '</div>' : '');
   }
-  function askResultHtml(d) {
+  function askResultHtml(d, sentence) {
     return '<div class="ask-kind"><span class="tag">' + escHtml(d.kind) + '</span>' +
       '<span class="ask-title">' + escHtml(d.title) + '</span>' + speakBtnHtml(d.title) +
       (d.ipa && d.ipa !== '—' ? '<span class="ipa">' + escHtml(d.ipa) + '</span>' : '') +
       '</div>' +
       '<div class="ask-cn">' + escHtml(d.cn) + '</div>' +
       (d.detail ? '<div class="ask-detail">' + escHtml(d.detail) + '</div>' : '') +
-      (d.example ? '<div class="ask-ex">' + escHtml(d.example) + speakBtnHtml(d.example) + '</div>' : '');
+      (d.example && d.example.trim() !== String(sentence || '').trim() ? '<div class="ask-ex">' + escHtml(d.example) + speakBtnHtml(d.example) + '</div>' : '');
   }
 
   function openAsk(selection, sentence, src) {
@@ -255,7 +255,7 @@
     window.AI.ask(selection, sentence, src).then(function (data) {
       if (!pendingAsk || pendingAsk.selection !== selection) return;
       pendingAsk.data = data;
-      body.innerHTML = askHeadHtml(selection, sentence) + askResultHtml(data);
+      body.innerHTML = askHeadHtml(selection, sentence) + askResultHtml(data, sentence);
       bindSpeak(body);
       saveBtn.disabled = false;
     }).catch(function (e) {
@@ -273,7 +273,7 @@
     var body = document.getElementById('askBody');
     var saveBtn = document.getElementById('askSave');
     body.innerHTML = askHeadHtml(note.selection, note.sentence) +
-      askResultHtml(note) +
+      askResultHtml(note, note.sentence) +
       (note.src ? '<div class="ask-src">来自《' + escHtml(note.src) + '》</div>' : '');
     bindSpeak(body);
     saveBtn.style.display = '';
