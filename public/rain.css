@@ -1,7 +1,7 @@
 /* 雨后花园 · 沿用首页和复习页的宋体及字号 */
 html[data-theme="raingarden"]{
   --bg:#EEF3F0;--ink:#2F3B38;--ink2:#475751;--muted:#65766E;--faint:#8B9B93;
-  --line:#D5DFD8;--line2:#E5ECE7;--accent:#346960;--amber:#BE9552;--sage:#7D9483;
+  --line:#D5DFD8;--line2:#E5ECE7;--accent:#00754F;--amber:#BE9552;--sage:#7D9483;
   --hl:#F1E2B8;--on-accent:#FAFCFA;--ok-ink:#4F6F5A;--half-ink:#8A6B3F;
   --press:#EAF1EC;--focus-bg:#F1F5F1;--drop-bg:#E1ECE7;--blank-line:#9AAFA5;--mask-line:#BFCBC3;
   --tabbar:rgba(238,243,240,.96);--toast-bg:rgba(47,59,56,.94);--toast-ink:#FAFCFA;
@@ -17,6 +17,8 @@ html[data-theme="raingarden"]{
 }
 [data-theme="raingarden"] .art-hero{width:min(290px,78vw,36svh)}
 [data-theme="raingarden"] .ornament{display:none}
+[data-theme="raingarden"] :is(#todayCount,#sNew){color:#008957;font-weight:600}
+[data-theme="raingarden"] #tab-today #btnStart{background-size:100% 2px}
 [data-theme="raingarden"] #tab-today .hero-cap{margin-top:14px}
 [data-theme="raingarden"] #tab-today .stats{
   padding-bottom:17px;
