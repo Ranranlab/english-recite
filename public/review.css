@@ -1,4 +1,10 @@
 /* 复习卡与首页共用纸色、宋体和水彩插图 */
+@font-face{
+  font-family:"Recall Song";
+  src:url("./fonts/recall-song.woff") format("woff");
+  font-weight:400;
+  font-display:swap;
+}
 #session.review{
   --serif:"EB Garamond","Recite Song","Songti SC","Noto Serif CJK SC","SimSun",serif;
   --sans:var(--serif);
@@ -46,6 +52,11 @@
 .review-front.extended{top:40%;background:#fff6e7f5;border-radius:10px;padding:10px}
 .review-front>:first-child{margin-top:auto;max-width:100%;flex:none}
 .review-front>:last-child{margin-bottom:auto}
+.review-front .recall-cn{
+  font-family:"Recall Song","Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;
+  font-weight:400;font-synthesis:none;letter-spacing:.04em;line-height:1.55;
+  text-wrap:balance;line-break:strict;
+}
 .review-front .word{font-weight:500}
 .review-front .ipa{font-size:15px;color:#674e39;margin-top:4px;font-style:italic;flex:none}
 .review-front .speak,.review-front .recall-gap span{color:#986a36}

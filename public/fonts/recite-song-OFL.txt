@@ -1,4 +1,4 @@
-Noto Serif CJK SC (homepage glyph subset)
+Noto Serif CJK SC (homepage and review glyph subsets)
 © 2017-2024 Adobe (http://www.adobe.com/).
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

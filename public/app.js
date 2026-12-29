@@ -691,10 +691,11 @@ function bindCardAI(box,it){
 function bindCard(it){
   var sheet = document.querySelector('#sBody .review-sheet');
   var front = sheet.querySelector('.review-front');
+  var isChinese = !!front.querySelector('.recall-cn');
   function fitPrompt(){
     if (!front.isConnected) return;
     front.classList.remove('extended');
-    for (var size = 30; size >= 16; size -= 2) {
+    for (var size = isChinese ? 18 : 30; size >= 16; size -= isChinese ? 1 : 2) {
       front.style.fontSize = size + 'px';
       if (front.scrollHeight <= front.clientHeight) return;
     }
