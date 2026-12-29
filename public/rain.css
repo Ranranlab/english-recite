@@ -17,6 +17,10 @@ html[data-theme="raingarden"]{
 }
 [data-theme="raingarden"] :is(#todayCount,#sNew){color:#008957;font-weight:600}
 [data-theme="raingarden"] #tab-today #btnStart{background-size:100% 2px}
+[data-theme="raingarden"] #heroImg{
+  -webkit-mask:url("./art/rain/hero-mask.svg") center/contain no-repeat;
+  mask:url("./art/rain/hero-mask.svg") center/contain no-repeat;
+}
 /* 两张小物带纸色底，柔化边缘并保留三套主题共用的占位。 */
 [data-theme="raingarden"] .ornament::before{
   content:"";grid-area:1/1;height:100%;background:center/cover no-repeat;
@@ -25,7 +29,7 @@ html[data-theme="raingarden"]{
 }
 [data-theme="raingarden"] .phases::before{
   width:132px;background-image:url("./art/rain/hydrangea-tape.webp");background-position:50% 53%;
-  mask-image:radial-gradient(ellipse 37% 31% at 50% 48%,black 44%,rgba(0,0,0,.65) 69%,transparent 100%);
+  mask-image:radial-gradient(ellipse 66% 66%,black 72%,transparent);
 }
 [data-theme="raingarden"] .divider::before{
   width:72px;background-image:url("./art/rain/seedling.webp");
