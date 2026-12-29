@@ -165,8 +165,10 @@
 }
 
 /* 下拉时露出贴画，收起时与首页同步回弹。 */
-#tab-today{position:relative;transition:transform .3s ease-out}
-#tab-today.pulling{transform:translateY(var(--pull));transition:none}
+/* transform 或 opacity 会隔离贴纸与页面底纹，位移改用相对定位。 */
+#tab-today{position:relative;top:var(--pull,0px);transition:top .3s ease-out}
+[data-theme="moonroom"] #tab-today{animation:none}
+#tab-today.pulling{transition:none}
 .pull-scene{
   display:flex;
   align-items:center;
