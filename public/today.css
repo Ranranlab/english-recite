@@ -10,13 +10,6 @@
   font-family:var(--serif);
   padding-top:14px;
 }
-#tab-today .hero-meta{
-  justify-content:center;
-  text-align:center;
-  margin:0;
-  line-height:22px;
-  letter-spacing:.12em;
-}
 #tab-today .big-title{
   text-align:center;
   font-size:clamp(20px,6.67vw,26px);

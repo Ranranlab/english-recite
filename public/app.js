@@ -404,12 +404,11 @@ function renderToday(){
   var due = dueIds();
   var c = counts();
   document.getElementById('todayCount').textContent = due.length;
-  document.getElementById('heroLabel').textContent = due.length
-    ? (function(){
-        var extra = due.filter(function(id){ return S.items[id].due < today(); }).length;
-        return extra > 0 ? '今日待复习 · 含 ' + extra + ' 条逾期' : '今日待复习';
-      })()
-    : '今天没有到期词条，可以加练一轮';
+  document.getElementById('todayPending').hidden = !due.length;
+  document.getElementById('todayDone').hidden = !!due.length;
+  document.getElementById('btnStart').textContent = due.length ? '开始背诵 →' : '加练一轮 →';
+  var date = today();
+  var overdue = due.filter(function(id){ return S.items[id].due < date; }).length;
   document.getElementById('sNew').textContent = c['生'];
   document.getElementById('sHalf').textContent = c['半熟'];
   document.getElementById('sOk').textContent = c['熟'];
@@ -430,7 +429,7 @@ function renderToday(){
       el.addEventListener('click', function(){ startSession('card', [el.getAttribute('data-open')]); });
     });
   }
-  document.getElementById('queueHint').textContent = due.length ? '共 ' + due.length + ' 条' : '';
+  document.getElementById('queueHint').textContent = overdue ? overdue + ' 条逾期' : '';
   var done = S.log[today()] || 0;
   document.getElementById('todayFoot').innerHTML = done
     ? '今天已经背了 <b style="color:var(--primary)">' + done + '</b> 条'

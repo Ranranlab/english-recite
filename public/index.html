@@ -56,7 +56,6 @@ html[data-theme="moonroom"] .top-date::before{
   box-shadow:0 0 10px rgba(214,178,110,.45);opacity:.9;
 }
 html[data-theme="moonroom"] .hero-cap b{color:var(--amber)}
-html[data-theme="moonroom"] .hero-meta i{box-shadow:0 0 8px rgba(209,142,110,.55)}
 html[data-theme="moonroom"] .rule{background:linear-gradient(90deg,transparent,var(--line) 12%,var(--line) 88%,transparent)}
 ::selection{background:var(--hl)}
 .theme-row{display:flex;gap:7px;padding:6px 0 14px}
@@ -91,9 +90,6 @@ main{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 .big-title{font-family:var(--serif);font-size:31px;line-height:1.38;font-weight:500;
   letter-spacing:.01em;margin:18px 0 10px;color:var(--ink)}
 .big-title em{font-style:italic}
-.hero-meta{display:flex;align-items:center;gap:8px;font-family:var(--sans);
-  font-size:11.5px;letter-spacing:.06em;color:var(--ink2);margin:0 0 20px}
-.hero-meta i{width:5px;height:5px;border-radius:50%;background:var(--accent);display:block;flex:0 0 auto}
 .actions{display:flex;gap:24px;align-items:baseline;margin-bottom:26px}
 .link-btn{background:none;border:0;border-bottom:1px solid var(--faint);padding:0 0 5px;
   font-family:var(--sans);font-size:12px;letter-spacing:.16em;color:var(--ink);cursor:pointer;
@@ -399,7 +395,6 @@ mark.cloze-hl{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px
 .brand{font-size:11.5px;letter-spacing:.26em}
 .top-date{font-size:11px;letter-spacing:.16em}
 .hero-cap{font-size:14px}
-.hero-meta{font-size:13px}
 .link-btn{font-size:13.5px;letter-spacing:.1em}
 .stats .k{font-size:11.5px;letter-spacing:.16em}
 .sec-label{font-size:11.5px;letter-spacing:.16em}
@@ -558,7 +553,7 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 /* 下拉区默认不占位，即使外部样式尚未加载也不会露出原图。 */
 .pull-scene{display:none}
 </style>
-<link rel="stylesheet" href="./today.css?v=53">
+<link rel="stylesheet" href="./today.css?v=56">
 </head>
 <body>
 <div id="app">
@@ -574,8 +569,7 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
         <span id="pullHint" role="status"></span>
       </div>
       <div class="pad">
-        <div class="hero-meta"><i></i><span id="heroLabel">今日待复习</span></div>
-        <h1 class="big-title">今天，<span id="todayCount">0</span> 条在等你。</h1>
+        <h1 class="big-title"><span id="todayPending">今天，<span id="todayCount"></span> 条在等你。</span><span id="todayDone" hidden>今天复习完了。</span></h1>
         <div class="art-hero"><img id="heroImg" alt="窗边的兔子"></div>
         <div class="ornament phases" aria-hidden="true">
           <img data-orn="phases" alt="">
@@ -856,7 +850,7 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 <script src="./vendor/pdf.min.js"></script>
 <script src="./ai.js"></script>
 <script src="./notes.js"></script>
-<script src="./app.js"></script>
+<script src="./app.js?v=56"></script>
 <script src="./articles.js"></script>
 <script src="./sync.js"></script>
 </body>
