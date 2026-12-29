@@ -1,10 +1,10 @@
 /* 雨后花园 · 沿用首页和复习页的宋体及字号 */
 html[data-theme="raingarden"]{
   --bg:#EEF3F0;--ink:#2F3B38;--ink2:#475751;--muted:#65766E;--faint:#8B9B93;
-  --line:#D5DFD8;--line2:#E5ECE7;--accent:#B4694E;--amber:#BE9552;--sage:#7D9483;
-  --hl:#F1E2B8;--on-accent:#FFF8EE;--ok-ink:#4F6F5A;--half-ink:#8A6B3F;
-  --press:#EAF1EC;--focus-bg:#F1F5F1;--drop-bg:#F6F1EA;--blank-line:#9AAFA5;--mask-line:#BFCBC3;
-  --tabbar:rgba(238,243,240,.96);--toast-bg:rgba(47,59,56,.94);--toast-ink:#FFF8EE;
+  --line:#D5DFD8;--line2:#E5ECE7;--accent:#346960;--amber:#BE9552;--sage:#7D9483;
+  --hl:#F1E2B8;--on-accent:#FAFCFA;--ok-ink:#4F6F5A;--half-ink:#8A6B3F;
+  --press:#EAF1EC;--focus-bg:#F1F5F1;--drop-bg:#E1ECE7;--blank-line:#9AAFA5;--mask-line:#BFCBC3;
+  --tabbar:rgba(238,243,240,.96);--toast-bg:rgba(47,59,56,.94);--toast-ink:#FAFCFA;
   --scrim:rgba(47,59,56,.18);--shadow:rgba(47,59,56,.18);
 }
 [data-theme="raingarden"] :is(body,#session,#artSes,#articleView,.sheet){
@@ -16,15 +16,11 @@ html[data-theme="raingarden"]{
   border-radius:8px 0;background:linear-gradient(135deg,#A9C0AE,#6F8F79);transform:rotate(-28deg);
 }
 [data-theme="raingarden"] .art-hero{width:min(290px,78vw,36svh)}
-[data-theme="raingarden"] .ornament::before{
-  content:"";height:100%;background:center/contain no-repeat;mix-blend-mode:multiply;
-  filter:brightness(1.075);mask-image:radial-gradient(ellipse 64% 58%,black 65%,transparent);
-}
-[data-theme="raingarden"] .phases::before{
-  width:84px;background-image:url("./art/rain/ui-raindrops.webp");
-}
-[data-theme="raingarden"] .divider::before{
-  width:120px;background-image:url("./art/rain/ui-botanical-divider.webp");
+[data-theme="raingarden"] .ornament{display:none}
+[data-theme="raingarden"] #tab-today .hero-cap{margin-top:14px}
+[data-theme="raingarden"] #tab-today .stats{
+  padding-bottom:17px;
+  border-bottom:1px solid var(--line);
 }
 [data-theme="raingarden"] [data-decor]{mix-blend-mode:multiply;mask-image:radial-gradient(closest-side,black 70%,transparent)}
 [data-theme="raingarden"] .hero-cap b{color:var(--accent)}

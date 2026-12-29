@@ -21,7 +21,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
   --bg:#FDF9F1;--ink:#3D362D;--ink2:#6A6153;--muted:#A79E8E;--faint:#C4BCAC;
-  --line:#E6DFD0;--line2:#F0EADE;--accent:#B2543C;--amber:#C0985E;--sage:#7E8E73;
+  --line:#E6DFD0;--line2:#F0EADE;--accent:#B2543C;--danger:#B2543C;--amber:#C0985E;--sage:#7E8E73;
   --hl:#F3E3B8;--on-accent:#FDFAF3;--ok-ink:#5C6E58;--half-ink:#836A41;
   --press:#F7F1E6;--focus-bg:#FBF6EA;--drop-bg:#FBF3EC;--blank-line:#C9BFA6;--mask-line:#D9D1C0;
   --tabbar:rgba(253,249,241,.95);--toast-bg:rgba(61,54,45,.92);--toast-ink:#FDFAF3;
@@ -33,9 +33,9 @@
 /* ---------- 主题皮肤 ---------- */
 html[data-theme="moonroom"]{
   --bg:#24313A;--ink:#F2E8D6;--ink2:#DCD0BD;--muted:#ACB6BA;--faint:#77848C;
-  --line:#40505A;--line2:#33424B;--accent:#D69573;--amber:#D8B676;--sage:#9AAE9A;
+  --line:#40505A;--line2:#33424B;--accent:#EACB89;--danger:#E9A48F;--amber:#CD9F89;--sage:#9AAE9A;
   --hl:#6A5740;--on-accent:#1F2B33;--ok-ink:#A9BCA9;--half-ink:#D6B77E;
-  --press:#2E3D46;--focus-bg:#2B3A43;--drop-bg:rgba(209,142,110,.12);--blank-line:#5C6E78;--mask-line:#4B5A64;
+  --press:#2E3D46;--focus-bg:#2B3A43;--drop-bg:rgba(234,203,137,.12);--blank-line:#5C6E78;--mask-line:#4B5A64;
   --tabbar:rgba(28,40,48,.95);--toast-bg:rgba(240,231,214,.96);--toast-ink:#22303A;
   --scrim:rgba(8,15,21,.58);--shadow:rgba(0,0,0,.45);color-scheme:dark;
   --moon-paper:url("data:image/webp;base64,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");
@@ -47,15 +47,15 @@ html[data-theme="moonroom"] #articleView{
   background:var(--bg) var(--moon-paper) center top / cover no-repeat fixed;
 }
 html[data-theme="moonroom"] .sheet{background:var(--bg) var(--moon-paper) center / cover no-repeat}
-html[data-theme="moonroom"] ::selection{background:rgba(209,142,110,.35);color:#FFF8EC}
-html[data-theme="moonroom"] #tabbar button.on::after{box-shadow:0 0 8px rgba(214,178,110,.7)}
+html[data-theme="moonroom"] ::selection{background:rgba(234,203,137,.35);color:#FFF8EC}
+html[data-theme="moonroom"] #tabbar button.on::after{box-shadow:0 0 8px rgba(234,203,137,.7)}
 html[data-theme="moonroom"] .top-date::before{
   content:'';display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-2px;
   border-radius:50%;
   background:radial-gradient(circle at 35% 35%,#FFF4DA 0 38%,#D6B26E 40% 52%,transparent 56%);
-  box-shadow:0 0 10px rgba(214,178,110,.45);opacity:.9;
+  box-shadow:0 0 10px rgba(234,203,137,.45);opacity:.9;
 }
-html[data-theme="moonroom"] .hero-cap b{color:var(--amber)}
+html[data-theme="moonroom"] .hero-cap b{color:var(--accent)}
 html[data-theme="moonroom"] .rule{background:linear-gradient(90deg,transparent,var(--line) 12%,var(--line) 88%,transparent)}
 ::selection{background:var(--hl)}
 .theme-row{display:flex;gap:7px;padding:6px 0 14px}
@@ -157,7 +157,7 @@ main{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 .g-err{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;
   border-top:1px solid var(--line2);font-family:var(--serif);font-size:14.5px}
 .g-err .good{color:var(--sage)}
-.g-err .bad{color:var(--accent)}
+.g-err .bad{color:var(--danger)}
 .tipbox{border-top:1px solid var(--line);border-bottom:1px solid var(--line);
   padding:16px 0;font-family:var(--serif);font-size:14.5px;line-height:1.9;color:var(--ink);margin:18px 0}
 
@@ -176,7 +176,7 @@ main{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
   cursor:pointer;display:flex;justify-content:space-between;align-items:center}
 .act-btn:last-child{border-bottom:0}
 .act-btn .arrow{color:var(--faint);font-size:13px}
-.act-btn.danger{color:var(--accent)}
+.act-btn.danger{color:var(--danger)}
 
 /* ---------- 文章 ---------- */
 .art-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;padding:6px 0 18px}
@@ -330,7 +330,7 @@ input.art-title-input:focus{outline:none;border-bottom-color:var(--accent)}
   font-family:var(--serif);font-size:14px;line-height:1.9}
 .spell-result.show{display:block}
 .spell-result.right{color:var(--sage)}
-.spell-result.wrong{color:var(--accent)}
+.spell-result.wrong{color:var(--danger)}
 .spell-result b{font-size:16px;font-weight:500}
 
 /* ---------- 完成页 ---------- */
@@ -465,7 +465,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 #importSheet .art-title-input{margin-top:10px}
 .rev-act{background:none;border:0;padding:2px 0;font-family:var(--sans);font-size:11px;
   letter-spacing:.06em;color:var(--muted);cursor:pointer}
-.rev-act.del{color:var(--accent)}
+.rev-act.del{color:var(--danger)}
 .rev-act:active{opacity:.5}
 .rev-ta{display:block;width:100%;border:0;background:none;padding:2px 0;margin:0;resize:none;
   overflow:hidden;font-family:var(--serif);font-size:16.5px;line-height:1.85;color:var(--ink)}
@@ -555,7 +555,7 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 </style>
 <link rel="stylesheet" href="./today.css?v=74">
 <link rel="stylesheet" href="./review.css?v=74">
-<link rel="stylesheet" href="./rain.css?v=74">
+<link rel="stylesheet" href="./rain.css?v=75">
 </head>
 <body>
 <div id="app">
@@ -648,7 +648,7 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
         <div class="ai-row"><label>主题</label></div>
         <div class="theme-row" id="themeRow">
           <button class="theme-btn" data-theme-option="auto"><span class="dot" style="background:linear-gradient(90deg,#F3E9D7 50%,#24313A 50%)"></span>跟随系统</button>
-          <button class="theme-btn" data-theme-option="sunroom"><span class="dot" style="background:#F3E9D7"></span>阳光房</button>
+          <button class="theme-btn" data-theme-option="sunroom"><span class="dot" style="background:#F3E9D7"></span>阳光书房</button>
           <button class="theme-btn" data-theme-option="moonroom"><span class="dot" style="background:#24313A"></span>月光书房</button>
           <button class="theme-btn" data-theme-option="raingarden"><span class="dot" style="background:linear-gradient(140deg,#EEF3F0,#95AEC6 55%,#7D9483)"></span>雨后花园</button>
         </div>
@@ -854,7 +854,7 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 <script src="./vendor/pdf.min.js"></script>
 <script src="./ai.js?v=74"></script>
 <script src="./notes.js"></script>
-<script src="./app.js?v=74"></script>
+<script src="./app.js?v=75"></script>
 <script src="./articles.js"></script>
 <script src="./sync.js"></script>
 </body>

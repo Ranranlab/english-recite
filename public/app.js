@@ -1,4 +1,4 @@
-/* 跟随系统 / 阳光房 / 月光书房 / 雨后花园 */
+/* 跟随系统 / 阳光书房 / 月光书房 / 雨后花园 */
 var THEME_BG = { sunroom: '#FDF9F1', moonroom: '#24313A', raingarden: '#EEF3F0' };
 var themePref = 'auto';
 var themeEffective = 'sunroom';
@@ -1279,7 +1279,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v74';
+if (appVersion) appVersion.textContent = 'Recite · v75';
 renderFilters();
 renderGrammar();
 renderAllTabs();
