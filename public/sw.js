@@ -1,8 +1,8 @@
 /* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v51';
+var CACHE = 'bcz-v52';
 var ASSETS = [
   './today.css', './fonts/recite-song.woff',
-  './art/sun-watercolor.png', './art/moon-mask.svg',
+  './art/peek.webp', './art/sun-watercolor.png', './art/moon-mask.svg',
   './', './index.html', './data.js', './ai.js', './notes.js', './app.js', './articles.js',
   './manifest.json', './icon-192.png', './icon-512.png',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js',

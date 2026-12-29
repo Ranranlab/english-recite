@@ -1061,14 +1061,14 @@ fillAiSettings();
   var home = document.getElementById('tab-today');
   var app = document.getElementById('app');
   var hint = document.getElementById('pullHint');
-  var threshold = 80;
+  var threshold = 110;
   var start = null;
   var distance = 0;
 
   function resetPull() {
     start = null;
     distance = 0;
-    home.classList.remove('pulling');
+    home.classList.remove('pulling', 'pull-ready');
     home.style.removeProperty('--pull');
     hint.textContent = '';
   }
@@ -1094,7 +1094,10 @@ fillAiSettings();
     e.preventDefault();
     distance = dy;
     home.classList.add('pulling');
-    home.style.setProperty('--pull', Math.min(54, dy * 0.5) + 'px');
+    home.classList.toggle('pull-ready', dy >= threshold);
+    // 到位后增加阻尼，继续拖动时最多展开 120px。
+    var offset = Math.min(dy, threshold) * 0.8 + Math.max(0, dy - threshold) * 0.3;
+    home.style.setProperty('--pull', Math.min(120, offset) + 'px');
     var text = dy >= threshold ? '松手换个动作' : '下拉换个动作';
     if (hint.textContent !== text) hint.textContent = text;
   }, { passive: false });

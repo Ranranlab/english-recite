@@ -567,7 +567,10 @@ mark.note-hl{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2
 
   <main>
     <section class="tab active" id="tab-today">
-      <div id="pullHint" role="status"></div>
+      <div class="pull-scene">
+        <div class="pull-bunny" aria-hidden="true"><img src="./art/peek.webp" alt=""></div>
+        <span id="pullHint" role="status"></span>
+      </div>
       <div class="pad">
         <div class="hero-meta"><i></i><span id="heroLabel">今日待复习</span></div>
         <h1 class="big-title">今天，<span id="todayCount">0</span> 条在等你。</h1>
