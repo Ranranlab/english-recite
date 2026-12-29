@@ -1271,14 +1271,25 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v72';
+if (appVersion) appVersion.textContent = 'Recite · v73';
 renderFilters();
 renderGrammar();
 renderAllTabs();
 applyHash();
 window.addEventListener('hashchange', applyHash);
 if ('serviceWorker' in navigator) {
+  var swReg = null, swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if (swReloaded) return;
+    swReloaded = true;
+    location.reload();
+  });
   window.addEventListener('load', function(){
-    navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).catch(function(){});
+    navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'})
+      .then(function(r){ swReg = r; r.update().catch(function(){}); })
+      .catch(function(){});
+  });
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden && swReg) swReg.update().catch(function(){});
   });
 }
