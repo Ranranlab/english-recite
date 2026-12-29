@@ -19,7 +19,7 @@
     return { days: IST[st] || 1, streak: 0 };   // 生/半熟清零熟计数
   }
 
-  var store = loadStore();
+  var store = { arts: [] };  // 真正加载在清洗函数定义之后，见下方
   var cur = null;                 // 当前打开的文章
   var ses = null;                 // 逐句会话
   var pending = null;             // 待导入的解析结果
@@ -124,6 +124,7 @@
     try { localStorage.setItem(AKEY, JSON.stringify(store)); }
     catch (e) { toast('文章太大存不下，删掉几篇不用的再试'); }
   }
+  store = loadStore();
   function newId() { return 'a' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100); }
 
   /* ---------------- 文本清洗 ---------------- */
