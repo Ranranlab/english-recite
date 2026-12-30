@@ -693,10 +693,11 @@ function bindCardAI(box,it){
 }
 function bindCard(it){
   var sheet = document.querySelector('#sBody .review-sheet');
-  var front = sheet.querySelector('.review-front');
-  var isChinese = !!front.querySelector('.recall-cn');
+  var frontHtml = sheet.innerHTML;
+  var isChinese = !!sheet.querySelector('.recall-cn');
   function fitPrompt(){
-    if (!front.isConnected) return;
+    var front = sheet.querySelector('.review-front');
+    if (!front || !front.isConnected) return;
     front.classList.remove('extended');
     for (var size = isChinese ? 18 : 30; size >= 16; size -= isChinese ? 1 : 2) {
       front.style.fontSize = size + 'px';
@@ -712,9 +713,12 @@ function bindCard(it){
     observer.observe(sheet);
     ses.cardObserver = observer;
   }
-  sheet.querySelectorAll('[data-say]').forEach(function(btn){
-    btn.onclick = function(){ speak(btn.dataset.say, undefined, btn); };
-  });
+  function bindSay(){
+    sheet.querySelectorAll('[data-say]').forEach(function(btn){
+      btn.onclick = function(){ speak(btn.dataset.say, undefined, btn); };
+    });
+  }
+  bindSay();
   document.querySelectorAll('#sBody [data-recall]').forEach(function(btn){
     btn.onclick = function(){
       recallMode = btn.dataset.recall;
@@ -722,42 +726,51 @@ function bindCard(it){
       renderSes();
     };
   });
+  var graded = false;
   function reveal(){
     if (ses.revealed) return;
     ses.revealed = true;
-    sheet.onclick = null;
-    if (ses.cardObserver) ses.cardObserver.disconnect();
     sheet.classList.add('revealed');
     sheet.innerHTML = '<div class="review-scroll" tabindex="0" role="region" aria-label="词条讲解">'+answerHtml(it)+'</div>';
-    document.getElementById('sFoot').innerHTML = cardGrades(it);
-    sheet.querySelectorAll('[data-say]').forEach(function(btn){
-      btn.onclick = function(){ speak(btn.dataset.say, undefined, btn); };
-    });
+    bindSay();
     bindCardAI(sheet.querySelector('.review-ai'),it);
-    document.getElementById('gradeBox').onclick = function(e){
-      var btn = e.target.closest('button');
-      if (!btn) return;
-      var st = btn.dataset.st;
-      // 每个词每轮仅首次评分写入长期进度，回练不重复计分。
-      if (st) {
-        grade(it.id,st);
-        ses.seen.add(it.id);
-        ses.stat[st]++;
-        if (st !== '熟') {
-          ses.weak.add(it.id);
-          var pos = st === '生' ? ses.idx + 4 : ses.queue.length;
-          ses.queue.splice(pos,0,it.id);
+    if (!graded) {
+      graded = true;
+      document.getElementById('sFoot').innerHTML = cardGrades(it);
+      document.getElementById('gradeBox').onclick = function(e){
+        var btn = e.target.closest('button');
+        if (!btn) return;
+        var st = btn.dataset.st;
+        // 每个词每轮仅首次评分写入长期进度，回练不重复计分。
+        if (st) {
+          grade(it.id,st);
+          ses.seen.add(it.id);
+          ses.stat[st]++;
+          if (st !== '熟') {
+            ses.weak.add(it.id);
+            var pos = st === '生' ? ses.idx + 4 : ses.queue.length;
+            ses.queue.splice(pos,0,it.id);
+          }
+        } else if (btn.dataset.retry === 'clear') {
+          ses.weak.delete(it.id);
         }
-      } else if (btn.dataset.retry === 'clear') {
-        ses.weak.delete(it.id);
-      }
-      ses.idx++;
-      renderSes();
-    };
+        ses.idx++;
+        renderSes();
+      };
+    }
+  }
+  function unreveal(){
+    if (!ses.revealed) return;
+    ses.revealed = false;
+    sheet.classList.remove('revealed');
+    sheet.innerHTML = frontHtml;
+    bindSay();
+    fitPrompt();
   }
   document.getElementById('btnReveal').onclick = reveal;
   sheet.onclick = function(e){
-    if (!e.target.closest('button') && !String(window.getSelection())) reveal();
+    if (e.target.closest('button') || String(window.getSelection())) return;
+    if (ses.revealed) unreveal(); else reveal();
   };
 }
 function spellFace(it){
@@ -1291,7 +1304,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v110';
+if (appVersion) appVersion.textContent = 'Recite · v111';
 renderFilters();
 renderGrammar();
 renderAllTabs();
