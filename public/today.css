@@ -177,7 +177,6 @@
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:8px;
   position:absolute;
   bottom:100%;
   width:100%;
@@ -187,20 +186,33 @@
   transition:height .3s ease-out;
 }
 .pulling .pull-scene{transition:none}
-/* 下拉指示：一只水彩手画的圈，随下拉距离画出来，画满即松手 */
+/* 下拉指示：一只水彩手画的圈。
+   底层留一圈极淡的轮廓，让人一眼看出"这里有个圈要画满"；
+   上层随下拉距离把笔画描出来，画满即松手。 */
 .pull-ring{
-  width:34px;
-  height:34px;
+  position:relative;
   display:block;
-  background:url(./art/pull-ring-128.webp) center/contain no-repeat;
-  -webkit-mask-image:conic-gradient(from -90deg,#000 calc(var(--pullp,0) * 1%),transparent 0);
-          mask-image:conic-gradient(from -90deg,#000 calc(var(--pullp,0) * 1%),transparent 0);
-  opacity:calc(.5 + var(--pullp,0) * .005);
-  transform:scale(calc(.74 + var(--pullp,0) * .0026));
+  width:36px;
+  height:36px;
+  transform:scale(calc(.88 + var(--pullp,0) * .0014));
   transition:transform .18s ease-out;
 }
+.pull-ring::before,
+.pull-ring::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:url(./art/pull-ring-ink.webp) center/contain no-repeat;
+}
+/* 底圈：始终看得见的淡影，告诉人这里是个圈 */
+.pull-ring::before{opacity:.17}
+.pull-ring::after{
+  -webkit-mask-image:conic-gradient(from -90deg,#000 calc(var(--pullp,0) * 1%),transparent 0);
+          mask-image:conic-gradient(from -90deg,#000 calc(var(--pullp,0) * 1%),transparent 0);
+  opacity:1;
+}
 .pull-ready .pull-ring{
-  transform:scale(1);
+  transform:scale(1.04);
   transition:transform .22s cubic-bezier(.34,1.6,.64,1);
 }
 @media(prefers-reduced-motion:reduce){

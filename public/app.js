@@ -1226,11 +1226,15 @@ fillAiSettings();
     distance = dy;
     home.classList.add('pulling');
     home.classList.toggle('pull-ready', dy >= threshold);
-    // 到位后增加阻尼，继续拖动时最多展开 120px。
-    var offset = Math.min(dy, threshold) * 0.8 + Math.max(0, dy - threshold) * 0.3;
+    // 缝先迅速撑开（40px 内到位），保证圆环不被上下裁掉；
+    // 之后转为轻阻尼，继续拖动时最多展开 120px。
+    var offset = Math.min(44, dy * 1.7);
+    if (dy > 27) offset += (Math.min(dy, threshold) - 27) * 0.22;
+    if (dy > threshold) offset += (dy - threshold) * 0.18;
     home.style.setProperty('--pull', Math.min(120, offset) + 'px');
-    // 圆环按进度画圈：0 → 空圈，100 → 画满一整圈
-    home.style.setProperty('--pullp', Math.round(Math.min(1, dy / threshold) * 100));
+    // 圆环按进度画圈：0 → 空圈，100 → 画满一整圈。
+    // 用 0.7 次幂让前段涨得快，拉一半就已经过了三分之二。
+    home.style.setProperty('--pullp', Math.round(Math.pow(Math.min(1, dy / threshold), 0.7) * 100));
   }, { passive: false });
 
   app.addEventListener('touchend', function (e) {
