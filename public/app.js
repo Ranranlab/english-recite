@@ -184,7 +184,7 @@ var WEEK = ['周日','周一','周二','周三','周四','周五','周六'];
 function fresh(){
   var items = {};
   ITEMS.forEach(function(it){ items[it.id] = { st: '生', due: today(), reps: 0, last: null }; });
-  return { v: 1, items: items, log: {}, streak: { last: null, days: 0 }, showIpa: true };
+  return { v: 1, items: items, log: {}, streak: { last: null, days: 0 }, showIpa: true, hidden: [] };
 }
 var ST_OK = ['生', '半熟', '熟'];
 /* 清洗进度对象（导入备份与本地存储共用）；返回 {state, dropped}，dropped 为丢弃的非法条目数 */
@@ -222,7 +222,10 @@ function sanitizeProgress(o){
         last: validDateStr(srcStreak.last) ? srcStreak.last : null,
         days: clampCount(srcStreak.days)
       },
-      showIpa: !o || typeof o.showIpa !== 'boolean' ? true : o.showIpa
+      showIpa: !o || typeof o.showIpa !== 'boolean' ? true : o.showIpa,
+      hidden: (Array.isArray(o && o.hidden) ? o.hidden : []).filter(function(id){
+        return validId(id) && DATA.items.some(function(it){ return it.id === id; });
+      }).slice(0, 500)
     }
   };
 }
@@ -237,6 +240,8 @@ function load(){
   return fresh();
 }
 var S = load();
+function isHidden(id){ return (S.hidden || []).indexOf(id) >= 0; }
+function visibleItems(){ return ITEMS.filter(function(it){ return !isHidden(it.id); }); }
 function save(){
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch (e) { toast('本地存储不可用，进度可能无法保存'); }
@@ -246,7 +251,7 @@ function save(){
 function dueIds(){
   var t = today();
   var review = [], fresh = [];
-  ITEMS.forEach(function(it){
+  visibleItems().forEach(function(it){
     var r = S.items[it.id];
     if (r.reps > 0) { if (r.due <= t) review.push(it); }
     else fresh.push(it);
@@ -263,7 +268,7 @@ function dueIds(){
 }
 function counts(){
   var c = { '生': 0, '半熟': 0, '熟': 0 };
-  ITEMS.forEach(function(it){ var st = S.items[it.id].st; if (c[st] != null) c[st]++; });
+  visibleItems().forEach(function(it){ var st = S.items[it.id].st; if (c[st] != null) c[st]++; });
   return c;
 }
 
@@ -481,7 +486,7 @@ function matches(it){
   return (it.term + ' ' + it.cn + ' ' + it.en + ' ' + it.tags.join(' ') + ' ' + it.note).toLowerCase().indexOf(q) >= 0;
 }
 function renderAll(){
-  var list = ITEMS.filter(matches);
+  var list = visibleItems().filter(matches);
   var box = document.getElementById('allList');
   if (!list.length) {
     box.innerHTML = '<div class="quiet-state">' + window.DECOR_LAZY.img('unmatched') + '没有匹配的词条</div>';
@@ -494,7 +499,7 @@ function renderAll(){
           '<span class="dot ' + (ST_CLASS[r.st] || 'new') + '" style="margin-top:1px"></span>' +
           '<span class="term" style="flex:1">' + esc(it.term) + ' <span class="ipa" style="font-weight:400;font-size:14px;color:var(--muted)">' + esc(it.ipa) + '</span>' +
             '<span class="cn">' + esc(it.cn) + '</span></span>' + speakBtn(it.term) +
-          (isCustom(it.id) ? '<button class="item-del" data-item-del="' + esc(it.id) + '" aria-label="删除词条">×</button>' : '') +
+          '<button class="item-del" data-item-del="' + esc(it.id) + '" aria-label="删除词条">×</button>' +
         '</div>' +
         '<div class="list-body">' +
           '<p><span class="k">英文</span>' + esc(it.en) + '</p>' +
@@ -518,12 +523,28 @@ function renderAll(){
       e.stopPropagation();
       var it = MAP[b.getAttribute('data-item-del')];
       if (!it) return;
-      if (!confirm('删除词条「' + it.term + '」？对应笔记和高亮也会一起删。')) return;
-      deleteCustomItem(it.id, true);
+      if (isCustom(it.id)) {
+        if (!confirm('删除词条「' + it.term + '」？对应笔记和高亮也会一起删。')) return;
+        deleteCustomItem(it.id, true);
+      } else {
+        if (!confirm('删除内置词条「' + it.term + '」？之后可在词条页底部恢复。')) return;
+        if (!S.hidden) S.hidden = [];
+        if (S.hidden.indexOf(it.id) < 0) S.hidden.push(it.id);
+        save();
+        renderAllTabs();
+      }
       toast('已删除');
     });
   });
-  document.getElementById('allFoot').textContent = '共 ' + ITEMS.length + ' 条 · 当前显示 ' + list.length + ' 条';
+  document.getElementById('allFoot').innerHTML = '共 ' + visibleItems().length + ' 条 · 当前显示 ' + list.length + ' 条' +
+    ((S.hidden && S.hidden.length) ? ' · <button class="link-btn" id="btnRestoreHidden" style="font-size:12.5px">恢复内置词条（' + S.hidden.length + '）</button>' : '');
+  var rb = document.getElementById('btnRestoreHidden');
+  if (rb) rb.addEventListener('click', function(){
+    S.hidden = [];
+    save();
+    renderAllTabs();
+    toast('内置词条已恢复');
+  });
 }
 function renderGrammar(){
   var g = GRAM;
@@ -547,7 +568,7 @@ function renderGrammar(){
 }
 function renderMe(){
   var c = counts();
-  var total = ITEMS.length;
+  var total = Math.max(1, visibleItems().length);
   var bar = document.getElementById('distBar');
   bar.innerHTML = '<i style="width:' + (c['生'] / total * 100) + '%;background:var(--accent)"></i>' +
     '<i style="width:' + (c['半熟'] / total * 100) + '%;background:var(--amber)"></i>' +
@@ -557,7 +578,7 @@ function renderMe(){
     '<span><b style="background:var(--amber)"></b>半熟 ' + c['半熟'] + '</span>' +
     '<span><b style="background:var(--sage)"></b>熟 ' + c['熟'] + '</span>';
   var reps = 0;
-  ITEMS.forEach(function(it){ reps += S.items[it.id].reps; });
+  visibleItems().forEach(function(it){ reps += S.items[it.id].reps; });
   document.getElementById('mDue').textContent = dueIds().length;
   document.getElementById('mToday').textContent = S.log[today()] || 0;
   document.getElementById('mReps').textContent = reps;
@@ -584,7 +605,7 @@ function startSession(mode, ids, practice){
   var queue = ids ? ids.slice() : dueIds();
   var extra = false;
   if (!queue.length) {
-    queue = shuffle(ITEMS.map(function(it){ return it.id; }));
+    queue = shuffle(visibleItems().map(function(it){ return it.id; }));
     extra = true;
   }
   if (mode === 'spell') queue = shuffle(queue);
@@ -1345,7 +1366,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v113';
+if (appVersion) appVersion.textContent = 'Recite · v114';
 renderFilters();
 renderGrammar();
 renderAllTabs();
