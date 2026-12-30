@@ -78,9 +78,26 @@
     return n;
   }
   function removeNote(id) {
+    var target = notes.filter(function (n) { return n.id === id; })[0];
     var before = notes.length;
     notes = notes.filter(function (n) { return n.id !== id; });
-    if (notes.length !== before) { saveNotes(); renderNotes(); }
+    if (notes.length !== before) {
+      saveNotes(); renderNotes();
+      /* 删笔记同步删对应自定义词条（词组类） */
+      if (target && target.kind === '词组' && window.VOCAB && window.VOCAB.removeByTerm) {
+        if (!window.VOCAB.removeByTerm(target.title)) window.VOCAB.removeByTerm(target.selection);
+      }
+    }
+    return notes.length !== before;
+  }
+  function removeByTerm(term) {
+    var key = String(term || '').trim().toLowerCase();
+    if (!key) return false;
+    var before = notes.length;
+    notes = notes.filter(function (n) {
+      return n.title.trim().toLowerCase() !== key && n.selection.trim().toLowerCase() !== key;
+    });
+    if (notes.length !== before) { saveNotes(); renderNotes(); refreshArticle(); }
     return notes.length !== before;
   }
   /* 返回 {added, dropped}：dropped 为 id 不合规被丢弃的笔记数 */
@@ -435,7 +452,8 @@
     dump: function () { return notes; },
     merge: mergeNotes,
     render: renderNotes,
-    highlightHtml: highlightHtml
+    highlightHtml: highlightHtml,
+    removeByTerm: removeByTerm
   };
 
   renderNotes();

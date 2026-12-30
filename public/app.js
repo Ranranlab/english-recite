@@ -133,6 +133,23 @@ function mergeCustomItems(list, sourceTitle, preserveId){
   return added;
 }
 
+function isCustom(id){ return customItems.some(function(it){ return it.id === id; }); }
+function deleteCustomItem(id, alsoNotes){
+  var idx = -1;
+  customItems.forEach(function(it,i){ if (it.id === id) idx = i; });
+  if (idx < 0) return false;
+  var term = customItems[idx].term;
+  customItems.splice(idx,1);
+  ITEMS = ITEMS.filter(function(it){ return it.id !== id; });
+  ITEMS.forEach(function(it,i){ it.idx = i; });
+  delete MAP[id];
+  if (typeof S !== 'undefined' && S && S.items) delete S.items[id];
+  saveCustom();
+  if (typeof save === 'function') save();
+  if (alsoNotes && window.NOTES && window.NOTES.removeByTerm) window.NOTES.removeByTerm(term);
+  if (typeof renderAllTabs === 'function') renderAllTabs();
+  return true;
+}
 var KEY = 'bcz_progress_v1';
 var INTERVAL = { '生': 1, '半熟': 3 };
 var OK_SEQ = [7, 14, 30, 60, 90];   // 连续「熟」间隔递增，封顶 90 天
@@ -477,6 +494,7 @@ function renderAll(){
           '<span class="dot ' + (ST_CLASS[r.st] || 'new') + '" style="margin-top:1px"></span>' +
           '<span class="term" style="flex:1">' + esc(it.term) + ' <span class="ipa" style="font-weight:400;font-size:14px;color:var(--muted)">' + esc(it.ipa) + '</span>' +
             '<span class="cn">' + esc(it.cn) + '</span></span>' + speakBtn(it.term) +
+          (isCustom(it.id) ? '<button class="item-del" data-item-del="' + esc(it.id) + '" aria-label="删除词条">×</button>' : '') +
         '</div>' +
         '<div class="list-body">' +
           '<p><span class="k">英文</span>' + esc(it.en) + '</p>' +
@@ -493,6 +511,16 @@ function renderAll(){
     b.addEventListener('click', function(e){
       e.stopPropagation();
       speak(b.getAttribute('data-say'), undefined, b);
+    });
+  });
+  box.querySelectorAll('[data-item-del]').forEach(function(b){
+    b.addEventListener('click', function(e){
+      e.stopPropagation();
+      var it = MAP[b.getAttribute('data-item-del')];
+      if (!it) return;
+      if (!confirm('删除词条「' + it.term + '」？对应笔记和高亮也会一起删。')) return;
+      deleteCustomItem(it.id, true);
+      toast('已删除');
     });
   });
   document.getElementById('allFoot').textContent = '共 ' + ITEMS.length + ' 条 · 当前显示 ' + list.length + ' 条';
@@ -1306,12 +1334,18 @@ window.VOCAB = {
     if (added) { save(); renderAllTabs(); }
     return added;
   },
-  dumpCustom: function(){ return customItems; }
+  dumpCustom: function(){ return customItems; },
+  removeByTerm: function(term){
+    var key = String(term || '').trim().toLowerCase();
+    if (!key) return false;
+    var hit = customItems.filter(function(it){ return it.term.trim().toLowerCase() === key; })[0];
+    return hit ? deleteCustomItem(hit.id, false) : false;
+  }
 };
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v112';
+if (appVersion) appVersion.textContent = 'Recite · v113';
 renderFilters();
 renderGrammar();
 renderAllTabs();
