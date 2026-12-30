@@ -727,10 +727,16 @@ function bindCard(it){
     };
   });
   var graded = false;
+  function flipAnim(){
+    sheet.classList.remove('flip-anim');
+    void sheet.offsetWidth;
+    sheet.classList.add('flip-anim');
+  }
   function reveal(){
     if (ses.revealed) return;
     ses.revealed = true;
     sheet.classList.add('revealed');
+    flipAnim();
     sheet.innerHTML = '<div class="review-scroll" tabindex="0" role="region" aria-label="词条讲解">'+answerHtml(it)+'</div>';
     bindSay();
     bindCardAI(sheet.querySelector('.review-ai'),it);
@@ -763,6 +769,7 @@ function bindCard(it){
     if (!ses.revealed) return;
     ses.revealed = false;
     sheet.classList.remove('revealed');
+    flipAnim();
     sheet.innerHTML = frontHtml;
     bindSay();
     fitPrompt();
@@ -1304,7 +1311,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v111';
+if (appVersion) appVersion.textContent = 'Recite · v112';
 renderFilters();
 renderGrammar();
 renderAllTabs();
