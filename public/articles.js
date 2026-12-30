@@ -673,7 +673,7 @@
     body.scrollTop = prevScroll;
     var due = dueCount(cur);
     document.getElementById('avStart').textContent = due > 0
-      ? '开始逐句背诵（本轮 ' + buildQueue(cur).length + ' 句）'
+      ? '开始逐句背诵'
       : '开始逐句背诵';
     /* 预合成前 5 句，后台串行、失败即停，不抢用户点击 */
     if (window.AI && window.AI.prefetch) {
@@ -700,7 +700,7 @@
       '<span>半熟 ' + s.half + '</span><span>生 ' + s.nw + '</span>';
     var due = dueCount(cur);
     document.getElementById('avStart').textContent = due > 0
-      ? '开始逐句背诵（本轮 ' + buildQueue(cur).length + ' 句）'
+      ? '开始逐句背诵'
       : '开始逐句背诵';
   }
 
