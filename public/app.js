@@ -1288,7 +1288,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v87';
+if (appVersion) appVersion.textContent = 'Recite · v88';
 renderFilters();
 renderGrammar();
 renderAllTabs();
@@ -1343,4 +1343,40 @@ if ('serviceWorker' in navigator) {
   new MutationObserver(function(){
     ['importSheet','vocabSheet','askSheet'].forEach(function(id){ wire(document.getElementById(id)); });
   }).observe(document.body, {childList:true});
+})();
+/* iOS 边缘右滑返回：覆盖层打开时 pushState，popstate 关闭最上层 */
+(function(){
+  var LAYERS = {
+    session: 'sClose', articleView: 'avBack', artSes: 'asClose',
+    importSheet: 'impCancel', vocabSheet: 'vocabCancel', askSheet: 'askClose'
+  };
+  var stack = [], fromPop = false;
+  function isOpen(el){ return el && el.classList.contains('open'); }
+  function watch(id){
+    var el = document.getElementById(id);
+    if (!el || el.dataset.navWired) return;
+    el.dataset.navWired = '1';
+    new MutationObserver(function(){
+      if (isOpen(el) && stack.indexOf(id) < 0) {
+        stack.push(id);
+        history.pushState({layer:id}, '');
+      } else if (!isOpen(el) && stack.indexOf(id) >= 0) {
+        stack.splice(stack.indexOf(id), 1);
+        if (!fromPop) history.back();
+      }
+    }).observe(el, {attributes:true, attributeFilter:['class']});
+  }
+  Object.keys(LAYERS).forEach(watch);
+  new MutationObserver(function(){ Object.keys(LAYERS).forEach(watch); })
+    .observe(document.body, {childList:true});
+  window.addEventListener('popstate', function(){
+    var id = stack[stack.length - 1];
+    if (!id) return;
+    var el = document.getElementById(id);
+    if (!isOpen(el)) { stack.pop(); return; }
+    fromPop = true;
+    var btn = document.getElementById(LAYERS[id]);
+    if (btn) btn.click(); else el.classList.remove('open');
+    setTimeout(function(){ fromPop = false; }, 50);
+  });
 })();
