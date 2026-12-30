@@ -267,6 +267,7 @@ input.art-title-input:focus{outline:none;border-bottom-color:var(--accent)}
   color:var(--accent);padding:6px 0;cursor:pointer}
 .av-title{flex:1;min-width:0;font-family:var(--serif);font-size:14px;text-align:center;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
+.av-bigtitle{font-family:var(--serif);font-size:26px;line-height:1.25;color:var(--ink);padding:18px 22px 2px;word-break:break-word}
 .av-tabs{display:flex;gap:24px;padding:6px 22px 12px;border-bottom:1px solid var(--line)}
 .av-tabs button{background:none;border:0;border-bottom:1px solid transparent;padding:4px 0;
   font-family:var(--sans);font-size:10.5px;letter-spacing:.18em;color:var(--muted);cursor:pointer}
@@ -863,6 +864,7 @@ html[data-theme="moonroom"] .lw-arc{color:#A9BEA4}
       <button data-avmode="list" class="on">句子</button>
       <button data-avmode="chain">整篇串背</button>
     </div>
+    <div class="av-bigtitle" id="avBigTitle"></div>
     <div class="av-body" id="avBody"></div>
     <div class="av-foot">
       <button class="btn btn-primary" id="avStart">开始逐句背诵</button>
