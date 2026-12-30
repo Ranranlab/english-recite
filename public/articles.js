@@ -113,8 +113,20 @@
       if (!m || n >= MAX_SENTS) return;
       var pi = +m[1], si = +m[2];
       if (!paras[pi] || si >= paras[pi].length) return;
-      var v = limitStr(src[k], 200).trim();
-      if (v) { out[k] = v; n++; }
+      var raw = src[k];
+      if (typeof raw === 'string') {
+        var v = limitStr(raw, 200).trim();
+        if (v) { out[k] = v; n++; }
+      } else if (raw && Array.isArray(raw.tokens)) {
+        var toks = raw.tokens.slice(0, 60).map(function (t) {
+          if (!t || typeof t !== 'object') return null;
+          var w = limitStr(t.w, 40).trim();
+          if (!w) return null;
+          return { w: w, ipa: limitStr(t.ipa, 40).trim(),
+            link: !!t.link, stress: !!t.stress, weak: !!t.weak };
+        }).filter(Boolean);
+        if (toks.length) { out[k] = { tokens: toks }; n++; }
+      }
     });
     return n ? out : undefined;
   }
@@ -636,7 +648,7 @@
               '<button data-set="生">生</button><button data-set="半熟">半熟</button>' +
               '<button data-set="熟">熟</button>' + speakBtn(t) + '</span>' +
               (showLiaison && cur.liaison && cur.liaison[p + '-' + sIdx]
-                ? '<span class="liaison-note">' + esc(cur.liaison[p + '-' + sIdx]) + '</span>' : '');
+                ? liaisonHtml(cur.liaison[p + '-' + sIdx]) : '');
           }).join('') +
           '</div>';
       }).join('');
@@ -668,7 +680,7 @@
     var lb = document.getElementById('avLiaison');
     if (lb) {
       lb.style.display = cur.kind === 'song' ? '' : 'none';
-      lb.textContent = cur.liaison ? (showLiaison ? '隐藏标注' : '显示标注') : '连读标注';
+      lb.textContent = !cur.liaison ? '连读标注' : (liaisonIsOld() ? '升级标注' : (showLiaison ? '隐藏标注' : '显示标注'));
     }
     body.scrollTop = prevScroll;
     var due = dueCount(cur);
@@ -1414,10 +1426,27 @@
     });
   }
 
+
+  function liaisonHtml(v) {
+    if (typeof v === 'string') return '<span class="liaison-note">' + esc(v) + '</span>';
+    if (!v || !Array.isArray(v.tokens)) return '';
+    var arc = '<svg class="lt-arc" viewBox="0 0 16 8" aria-hidden="true">' +
+      '<path d="M1 1 Q8 8 15 1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    return '<span class="liaison-tokens">' + v.tokens.map(function (t, i) {
+      return '<span class="lt' + (t.stress ? ' stress' : '') + (t.weak ? ' weak' : '') + '">' +
+        '<span class="lt-w">' + esc(t.w) + '</span>' +
+        '<span class="lt-ipa">' + (t.ipa ? '/' + esc(t.ipa) + '/' : '') + '</span></span>' +
+        (t.link && i < v.tokens.length - 1 ? arc : '');
+    }).join('') + '</span>';
+  }
+  function liaisonIsOld() {
+    if (!cur || !cur.liaison) return false;
+    return Object.keys(cur.liaison).some(function (k) { return typeof cur.liaison[k] === 'string'; });
+  }
   /* ---------------- 连读标注 ---------------- */
   function genLiaison() {
     if (!cur || cur.kind !== 'song') return;
-    if (cur.liaison) {
+    if (cur.liaison && !liaisonIsOld()) {
       showLiaison = !showLiaison;
       localStorage.setItem('bcz_liaison_show', showLiaison ? '1' : '0');
       renderAv(true);
@@ -1430,7 +1459,7 @@
       sents.forEach(function (t, i) { flat.push({ key: p + '-' + i, line: t }); });
     });
     var batches = [];
-    for (var i = 0; i < flat.length; i += 40) batches.push(flat.slice(i, i + 40));
+    for (var i = 0; i < flat.length; i += 20) batches.push(flat.slice(i, i + 20));
     btn.disabled = true;
     var notes = {}, done = 0;
     function next() {

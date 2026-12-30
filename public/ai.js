@@ -217,17 +217,20 @@
     };
   }
   if (task === 'liaison') {
-    var lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 40)
+    var lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 20)
       .map(function (l) { return str(l, 300).trim(); });
     if (!lines.length || !lines.join('')) throw badRequest('没有歌词行');
     return {
-      maxTokens: 2000,
-      system: '你是一位英语连读教学老师，帮中国学生学唱英文歌。逐行标注演唱时的连读、弱读、吞音/失爆、重音。简洁准确，用中文+注音。' + onlyJson,
-      user: '歌词共 ' + lines.length + ' 行，逐行标注：\n' +
+      maxTokens: 4000,
+      system: '你是一位英语连读教学老师，帮中国学生学唱英文歌。逐行拆词标注演唱时的连读、弱读、重音和音标。' + onlyJson,
+      user: '歌词共 ' + lines.length + ' 行，逐行拆词标注：\n' +
         lines.map(function (l, i) { return (i + 1) + '. ' + l; }).join('\n') + '\n\n' +
-        '每行给一条标注：指出连读（如 city‿of）、弱读（如 of 弱读 /əv/）、吞音/失爆（如 just 的 t 不发音）、重音位置。' +
-        '没有明显连读弱读的行给空字符串。标注控制在 40 字内。\n' +
-        '返回 JSON：{"notes":["第1行标注","第2行标注",...]}，数组长度必须等于行数 ' + lines.length + '。'
+        '每行返回 tokens 数组：按原行顺序逐词拆分，标点附在词上（如 "you,"），tokens 的 w 用空格拼起来必须与原行一致，不增删改词。' +
+        '每个 token：w 原词，ipa 该词在演唱中的实际读音音标（不带斜杠，如 naɪs、əv；弱读给弱读形式），' +
+        'link 是否与下一词连读（true/false，最后一词 false），stress 是否重读，weak 是否弱读。' +
+        '连读包括辅音+元音、元音+元音加滑音等演唱中连起来的地方；功能词弱读标 weak=true 且 stress=false。\n' +
+        '返回 JSON：{"notes":[{"tokens":[{"w":"Nice","ipa":"naɪs","link":true,"stress":true,"weak":false}]},...]}，' +
+        'notes 数组长度必须等于行数 ' + lines.length + '。'
     };
   }
   throw badRequest('不认识的 AI 任务');
@@ -324,7 +327,17 @@
   }
   if (task === 'liaison') {
     if (!Array.isArray(data.notes)) throw new Error('bad shape');
-    return { notes: data.notes.slice(0, 40).map(function (n) { return str(n, 200).trim(); }) };
+    return { notes: data.notes.slice(0, 20).map(function (n) {
+      if (typeof n === 'string') return str(n, 200).trim();
+      var toks = (n && Array.isArray(n.tokens)) ? n.tokens.slice(0, 60).map(function (t) {
+        if (!t || typeof t !== 'object') return null;
+        var w = str(t.w, 40).trim();
+        if (!w) return null;
+        return { w: w, ipa: str(t.ipa, 40).trim().replace(/^\/+|\/+$/g, ''),
+          link: !!t.link, stress: !!t.stress, weak: !!t.weak };
+      }).filter(Boolean) : [];
+      return toks.length ? { tokens: toks } : '';
+    }) };
   }
   throw new Error('bad shape');
   }
