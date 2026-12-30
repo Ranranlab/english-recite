@@ -1436,7 +1436,7 @@
   /* 标注直接长在原文上：逐词列布局，上音标、下原词，连读弧线跨词 */
   function liaisonInlineHtml(v) {
     var arc = '<svg class="lw-arc" viewBox="0 0 20 9" aria-hidden="true">' +
-      '<path d="M1 8 Q10 0 19 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+      '<path d="M1 1 Q10 9 19 1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
     return v.tokens.map(function (t, i) {
       return '<span class="lw' + (t.stress ? ' stress' : '') + (t.weak ? ' weak' : '') + '">' +
         '<span class="lw-ipa">' + (t.ipa ? esc(t.ipa) : '') + '</span>' +
