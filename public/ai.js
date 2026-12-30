@@ -216,6 +216,20 @@
         '"example":"1-2 个英文例句，多句用换行分隔"}。'
     };
   }
+  if (task === 'liaison') {
+    var lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 40)
+      .map(function (l) { return str(l, 300).trim(); });
+    if (!lines.length || !lines.join('')) throw badRequest('没有歌词行');
+    return {
+      maxTokens: 2000,
+      system: '你是一位英语连读教学老师，帮中国学生学唱英文歌。逐行标注演唱时的连读、弱读、吞音/失爆、重音。简洁准确，用中文+注音。' + onlyJson,
+      user: '歌词共 ' + lines.length + ' 行，逐行标注：\n' +
+        lines.map(function (l, i) { return (i + 1) + '. ' + l; }).join('\n') + '\n\n' +
+        '每行给一条标注：指出连读（如 city‿of）、弱读（如 of 弱读 /əv/）、吞音/失爆（如 just 的 t 不发音）、重音位置。' +
+        '没有明显连读弱读的行给空字符串。标注控制在 40 字内。\n' +
+        '返回 JSON：{"notes":["第1行标注","第2行标注",...]}，数组长度必须等于行数 ' + lines.length + '。'
+    };
+  }
   throw badRequest('不认识的 AI 任务');
   }
 
@@ -307,6 +321,10 @@
     var answer = str(data.answer, 3000).trim();
     if (!answer) throw new Error('bad shape');
     return { title: qaTitle2 || '问一问', answer: answer, example: str(data.example, 1500).trim() };
+  }
+  if (task === 'liaison') {
+    if (!Array.isArray(data.notes)) throw new Error('bad shape');
+    return { notes: data.notes.slice(0, 40).map(function (n) { return str(n, 200).trim(); }) };
   }
   throw new Error('bad shape');
   }
@@ -791,6 +809,7 @@
       return call('ask', { selection: selection, sentence: sentence, title: title || '' });
     },
     qa: function (question, title) { return call('qa', { question: question, title: title || '' }); },
+    liaison: function (lines) { return call('liaison', { lines: lines }); },
     clean: clean,
     configured: configured,
     shouldAutoClean: shouldAutoClean,

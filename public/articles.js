@@ -99,8 +99,23 @@
       prog: prog,
       done: done,
       pos: (a.pos && (a.pos.mode === 'read' || a.pos.mode === 'list') && isFinite(a.pos.scroll))
-        ? { mode: a.pos.mode, scroll: Math.max(0, Math.min(1e6, +a.pos.scroll)) } : undefined
+        ? { mode: a.pos.mode, scroll: Math.max(0, Math.min(1e6, +a.pos.scroll)) } : undefined,
+      kind: a.kind === 'song' ? 'song' : undefined,
+      liaison: sanitizeLiaison(a.liaison, paras)
     };
+  }
+  function sanitizeLiaison(src, paras) {
+    if (!src || typeof src !== 'object') return undefined;
+    var out = {}, n = 0;
+    Object.keys(src).forEach(function (k) {
+      var m = k.match(/^(\d{1,4})-(\d{1,4})$/);
+      if (!m || n >= MAX_SENTS) return;
+      var pi = +m[1], si = +m[2];
+      if (!paras[pi] || si >= paras[pi].length) return;
+      var v = limitStr(src[k], 200).trim();
+      if (v) { out[k] = v; n++; }
+    });
+    return n ? out : undefined;
   }
   function sanitizeArts(list) {
     var arts = [], dropped = 0, seen = {};
@@ -268,6 +283,22 @@
     return out;
   }
 
+  // 歌词文本 → 段落（空行分段，段内保留换行，按行分句）
+  function textToParasSong(text) {
+    text = String(text).replace(/\r\n?/g, '\n');
+    var out = [];
+    text.split(/\n{2,}/).forEach(function (c) {
+      var lines = c.split('\n').map(function (l) { return l.trim(); })
+        .filter(function (l) { return l.length > 0; });
+      if (lines.length) out.push(lines.join('\n'));
+    });
+    return out;
+  }
+  function songLines(t) {
+    return String(t).split('\n').map(function (l) { return l.trim(); })
+      .filter(function (l) { return l.length > 0; });
+  }
+
   /* ---------------- 英文分句 ---------------- */
   var ABBR = /(?:^|[\s"'\u201c\u201d\u2018\u2019(\[])(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|Mt|Ft|vs|etc|cf|al|Fig|No|Inc|Ltd|Co|Corp|Gen|Sen|Rep|Gov|Capt|Lt|Col|Sgt|Rev|Hon|Pres|approx|appt|dept|est|vol|pp|ed|eds|trans|univ|assn|bros|dist|ave|blvd|rd|sq|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|Ph\.D|a\.m|p\.m|e\.g|i\.e|U\.S|U\.K)\.$/i;
 
@@ -381,10 +412,10 @@
   }
 
   /* ---------------- 组装文章 ---------------- */
-  function buildArticle(title, src, paras) {
+  function buildArticle(title, src, paras, kind) {
     var P = [], count = 0;
     paras.forEach(function (t) {
-      var sents = splitSentences(t);
+      var sents = kind === 'song' ? songLines(t) : splitSentences(t);
       if (!sents.length) return;
       if (count + sents.length > MAX_SENTS) {
         sents = sents.slice(0, Math.max(0, MAX_SENTS - count));
@@ -394,7 +425,7 @@
       count += sents.length;
     });
     if (!count) return null;
-    return { id: newId(), title: title, src: src, cAt: new Date().toISOString(), paras: P, prog: {}, done: {} };
+    return { id: newId(), title: title, src: src, cAt: new Date().toISOString(), paras: P, prog: {}, done: {}, kind: kind === 'song' ? 'song' : undefined };
   }
 
   function artStats(a) {
@@ -490,6 +521,7 @@
 
   /* ---------------- 文章详情 ---------------- */
   var avMode = 'list';
+  var showLiaison = localStorage.getItem('bcz_liaison_show') !== '0';
   function openArticle(id) {
     cur = store.arts.filter(function (a) { return a.id === id; })[0];
     if (!cur) return;
@@ -558,7 +590,9 @@
               (window.NOTES ? window.NOTES.highlightHtml(t, cur.title) : esc(t)) + speakBtn(t) + '</span>' +
               '<span class="sent-ops" data-ops="' + p + '-' + sIdx + '" hidden>' +
               '<button data-set="生">生</button><button data-set="半熟">半熟</button>' +
-              '<button data-set="熟">熟</button>' + speakBtn(t) + '</span>';
+              '<button data-set="熟">熟</button>' + speakBtn(t) + '</span>' +
+              (showLiaison && cur.liaison && cur.liaison[p + '-' + sIdx]
+                ? '<span class="liaison-note">' + esc(cur.liaison[p + '-' + sIdx]) + '</span>' : '');
           }).join('') +
           '</div>';
       }).join('');
@@ -587,6 +621,11 @@
         speak(b.getAttribute('data-say'), 0.9, b);
       });
     });
+    var lb = document.getElementById('avLiaison');
+    if (lb) {
+      lb.style.display = cur.kind === 'song' ? '' : 'none';
+      lb.textContent = cur.liaison ? (showLiaison ? '隐藏标注' : '显示标注') : '连读标注';
+    }
     body.scrollTop = prevScroll;
     var due = dueCount(cur);
     document.getElementById('avStart').textContent = due > 0
@@ -973,17 +1012,20 @@
           return textToParas(txt);
         });
     job.then(function (paras) {
-      buildPreview(paras, isPdf ? 'PDF · ' + file.name : '文本 · ' + file.name);
+      var isSong = !isPdf && document.getElementById('songCheck').checked;
+      if (isSong) paras = textToParasSong(paras.join('\n\n'));
+      buildPreview(paras, isPdf ? 'PDF · ' + file.name : '文本 · ' + file.name, isSong ? 'song' : null);
     }).catch(function (e) {
       onProgress(e && e.message ? e.message : '解析失败');
     });
   }
 
-  var revParas = null, revSrc = '', revClearArmed = false;
+  var revParas = null, revSrc = '', revClearArmed = false, revKind = null;
   var revEdited = false;   // 用户在校对页手动改过（自动清洗不许覆盖）
   var revCleanSeq = 0;     // 清洗请求序号，过期结果丢弃
 
-  function buildPreview(paras, srcLabel) {
+  function buildPreview(paras, srcLabel, kind) {
+    revKind = kind === 'song' ? 'song' : null;
     var rawParas = paras.slice();   // 含标题行/页眉的原始提取，交给 AI 识别
     var title = guessTitle(paras, srcLabel);
     // 第一行若明显是标题（短、无句末标点），从正文里摘掉，避免标题占一整句
@@ -995,7 +1037,7 @@
     revSrc = srcLabel;
     revParas = paras.slice();
     if (!revParas.length) revParas = [''];
-    var art = buildArticle(title, srcLabel, revParas);
+    var art = buildArticle(title, srcLabel, revParas, revKind);
     if (!art) { onProgress('没找到可背的句子，可能这页是图片或排版异常'); return; }
     pending = art;
     editingId = null;
@@ -1008,7 +1050,7 @@
     renderRev();
     setImportMode(true);
     document.getElementById('impConfirm').textContent = '导入这篇';
-    maybeAutoClean(rawParas, title);
+    if (revKind !== 'song') maybeAutoClean(rawParas, title);
   }
 
   /* AI 清洗（识别标题+正文）：自动与手动共用。
@@ -1061,7 +1103,8 @@
     editingId = cur.id;
     pending = cur;
     revSrc = cur.src || '';
-    revParas = cur.paras.map(function (sents) { return sents.join(' '); });
+    revKind = cur.kind === 'song' ? 'song' : null;
+    revParas = cur.paras.map(function (sents) { return sents.join(revKind === 'song' ? '\n' : ' '); });
     if (!revParas.length) revParas = [''];
     onProgress('');
     document.getElementById('prevBox').style.display = 'block';
@@ -1151,7 +1194,7 @@
 
   function revStats() {
     var n = 0;
-    revParas.forEach(function (t) { n += splitSentences(t).length; });
+    revParas.forEach(function (t) { n += (revKind === 'song' ? songLines(t) : splitSentences(t)).length; });
     var el = document.getElementById('revStat');
     if (el) el.textContent = revParas.length + ' 段 · ' + n + ' 句';
     var btn = document.getElementById('impConfirm');
@@ -1250,20 +1293,24 @@
         if (!txt) { onProgress('先选个文件，或者把正文粘贴进来'); return; }
         if (txt.length > MAX_CHARS) { onProgress('文本太长，先截到 25 万字符以内'); return; }
         onProgress('正在清理并分句…');
+        var isSong = document.getElementById('songCheck').checked;
         setTimeout(function () {
-          buildPreview(textToParas(txt), '粘贴 · ' + today());
+          if (isSong) buildPreview(textToParasSong(txt), '歌词 · ' + today(), 'song');
+          else buildPreview(textToParas(txt), '粘贴 · ' + today());
         }, 30);
         return;
       }
       var title = (document.getElementById('artTitleInput').value || '').trim();
       var clean = revParas.map(function (t) { return t.trim(); })
-        .filter(function (t) { return t.length > 2; });
+        .filter(function (t) { return revKind === 'song' ? t.length > 0 : t.length > 2; });
       if (editingId) {
         var target = store.arts.filter(function (a) { return a.id === editingId; })[0];
         if (!target) { endEdit(); return; }
-        var rebuilt = buildArticle(title || target.title || '未命名文章', target.src, clean);
+        var rebuilt = buildArticle(title || target.title || '未命名文章', target.src, clean, revKind);
         if (!rebuilt) { onProgress('改完以后没有可背的句子了'); return; }
         target.title = rebuilt.title;
+        target.kind = rebuilt.kind;
+        if (revKind === 'song') target.liaison = undefined;
         target.prog = remapProg(target, rebuilt.paras);
         target.paras = rebuilt.paras;
         saveStore();
@@ -1277,7 +1324,7 @@
         toast('已保存修改');
         return;
       }
-      var art = buildArticle(title || pending.title || '未命名文章', revSrc, clean);
+      var art = buildArticle(title || pending.title || '未命名文章', revSrc, clean, revKind);
       if (!art) { onProgress('改完以后没有可背的句子了'); return; }
       store.arts.unshift(art);
       saveStore();
@@ -1290,6 +1337,7 @@
       renderHomeEntry();
     });
     document.getElementById('avVocab').addEventListener('click', extractVocab);
+    document.getElementById('avLiaison').addEventListener('click', genLiaison);
     document.getElementById('vocabCancel').addEventListener('click', closeVocabSheet);
     document.getElementById('vocabConfirm').addEventListener('click', confirmVocab);
     document.getElementById('avBack').addEventListener('click', closeArticle);
@@ -1319,6 +1367,53 @@
       closeArticle();
       toast('已删除这篇文章');
     });
+  }
+
+  /* ---------------- 连读标注 ---------------- */
+  function genLiaison() {
+    if (!cur || cur.kind !== 'song') return;
+    if (cur.liaison) {
+      showLiaison = !showLiaison;
+      localStorage.setItem('bcz_liaison_show', showLiaison ? '1' : '0');
+      renderAv(true);
+      return;
+    }
+    if (!window.AI || !window.AI.liaison) { toast('AI 还没配置'); return; }
+    var btn = document.getElementById('avLiaison');
+    var flat = [];
+    cur.paras.forEach(function (sents, p) {
+      sents.forEach(function (t, i) { flat.push({ key: p + '-' + i, line: t }); });
+    });
+    var batches = [];
+    for (var i = 0; i < flat.length; i += 40) batches.push(flat.slice(i, i + 40));
+    btn.disabled = true;
+    var notes = {}, done = 0;
+    function next() {
+      if (done >= batches.length) {
+        cur.liaison = notes;
+        showLiaison = true;
+        localStorage.setItem('bcz_liaison_show', '1');
+        saveStore();
+        btn.disabled = false;
+        renderAv(true);
+        toast('连读标注好了');
+        return;
+      }
+      btn.textContent = '标注中 ' + (done + 1) + '/' + batches.length + '…';
+      var batch = batches[done];
+      window.AI.liaison(batch.map(function (x) { return x.line; })).then(function (data) {
+        (data.notes || []).forEach(function (n, j) {
+          if (n && batch[j]) notes[batch[j].key] = n;
+        });
+        done++;
+        next();
+      }).catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = '连读标注';
+        toast(e && e.message ? e.message : '标注失败，再试一次');
+      });
+    }
+    next();
   }
 
   /* ---------------- 问一问 ---------------- */
