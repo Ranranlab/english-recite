@@ -1,5 +1,5 @@
 /* Recite - 离线缓存。版本号只维护两处：这里的 CACHE 与 app.js 显示版；资源 URL 不带 ?v=，代码文件 network-first 保证新鲜。 */
-var CACHE = 'bcz-v95';
+var CACHE = 'bcz-v96';
 var IMG_CACHE = 'bcz-img'; // 插画持久缓存：升级不清，用到时 SWR 写入
 // 只预缓存代码、字体、pdf.js 与首屏必需图；插画（rain/tarot/bunny/moon/decor）用到时再缓存
 var ASSETS = [

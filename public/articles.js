@@ -98,10 +98,11 @@
       paras: paras,
       prog: prog,
       done: done,
-      pos: (a.pos && (a.pos.mode === 'read' || a.pos.mode === 'list') && isFinite(a.pos.scroll))
+      pos: (a.pos && (a.pos.mode === 'read' || a.pos.mode === 'list' || a.pos.mode === 'chain') && isFinite(a.pos.scroll))
         ? { mode: a.pos.mode, scroll: Math.max(0, Math.min(1e6, +a.pos.scroll)) } : undefined,
       kind: a.kind === 'song' ? 'song' : undefined,
-      liaison: sanitizeLiaison(a.liaison, paras)
+      liaison: sanitizeLiaison(a.liaison, paras),
+      stuckParas: sanitizeStuck(a.stuckParas, paras)
     };
   }
   function sanitizeLiaison(src, paras) {
@@ -116,6 +117,15 @@
       if (v) { out[k] = v; n++; }
     });
     return n ? out : undefined;
+  }
+  function sanitizeStuck(src, paras) {
+    if (!Array.isArray(src)) return undefined;
+    var out = [], seen = {};
+    src.forEach(function (v) {
+      var n = Math.floor(+v);
+      if (isFinite(n) && n >= 0 && n < paras.length && !seen[n]) { seen[n] = true; out.push(n); }
+    });
+    return out.length ? out.sort(function (x, y) { return x - y; }) : undefined;
   }
   function sanitizeArts(list) {
     var arts = [], dropped = 0, seen = {};
@@ -570,7 +580,41 @@
       '<span>共 ' + s.total + ' 句</span><span>已熟 ' + s.ok + '</span>' +
       '<span>半熟 ' + s.half + '</span><span>生 ' + s.nw + '</span></div>';
 
-    if (avMode === 'read') {
+    if (avMode === 'chain') {
+      var stuck = cur.stuckParas || [];
+      body.innerHTML = head + '<div class="art-meta" style="margin-bottom:6px"><span>看提示串完整篇，点段落看全文</span>' +
+        (stuck.length ? '<span>卡住 ' + stuck.length + ' 段</span>' : '') + '</div>' +
+        cur.paras.map(function (sents, p) {
+          var hint = (sents[0] || '').split(/\s+/).slice(0, 4).join(' ');
+          var isStuck = stuck.indexOf(p) >= 0;
+          return '<div class="chain-para">' +
+            '<div class="para-h">第 ' + (p + 1) + ' 段' + (isStuck ? ' · 卡住' : '') + '</div>' +
+            '<div class="chain-hint" data-chain="' + p + '">' + esc(hint) + ' <span class="more">…</span></div>' +
+            '<div class="chain-full" data-chainfull="' + p + '" hidden>' + esc(sents.join(' ')) + '</div>' +
+            '<button class="chain-stuck' + (isStuck ? ' on' : '') + '" data-stuck="' + p + '">' +
+            (isStuck ? '已标记卡住，点取消' : '这段卡住了') + '</button></div>';
+        }).join('');
+      body.querySelectorAll('[data-chain],[data-chainfull]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var p = el.getAttribute('data-chain') || el.getAttribute('data-chainfull');
+          var full = body.querySelector('[data-chainfull="' + p + '"]');
+          var hintEl = body.querySelector('[data-chain="' + p + '"]');
+          var show = full.hidden;
+          full.hidden = !show; hintEl.hidden = show;
+        });
+      });
+      body.querySelectorAll('[data-stuck]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var p = +b.getAttribute('data-stuck');
+          var arr = (cur.stuckParas || []).slice();
+          var i = arr.indexOf(p);
+          if (i >= 0) arr.splice(i, 1); else arr.push(p);
+          cur.stuckParas = arr.length ? arr.sort(function (x, y) { return x - y; }) : undefined;
+          saveStore();
+          renderAv(true);
+        });
+      });
+    } else if (avMode === 'read') {
       body.innerHTML = head + cur.paras.map(function (sents, p) {
         var txt = sents.join(' ');
         return '<div class="para">' +
@@ -1311,6 +1355,7 @@
         target.title = rebuilt.title;
         target.kind = rebuilt.kind;
         if (revKind === 'song') target.liaison = undefined;
+        target.stuckParas = undefined;
         target.prog = remapProg(target, rebuilt.paras);
         target.paras = rebuilt.paras;
         saveStore();
