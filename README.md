@@ -20,7 +20,7 @@
 | 划词笔记 | 选中词/句式问 AI，结合整句讲解；词组进词条库，原文高亮，笔记可导出 |
 | 词条卡片 | 21 条内置词条 + AI 提取生词，翻转卡片 + 拼写自测 |
 | 语音 | OpenAI gpt-4o-mini-tts（多音色、语速可调，句子与单词分开），或浏览器语音 |
-| 数据 | localStorage；支持导出/导入 JSON（含文章、词条、笔记）。云端同步待接入 Cloudflare KV |
+| 数据 | localStorage + Cloudflare KV 云端同步（仅站长模式）；支持导出/导入 JSON（含文章、词条、笔记） |
 | PWA | 可添加到主屏幕，Service Worker 离线缓存（含 PDF 解析库） |
 
 ## AI 两种使用方式
@@ -101,8 +101,10 @@ npx wrangler deploy
 
 - **只支持文字版 PDF**。扫描件（拍照、影印）没有文本层，需先 OCR 转文字版再导入。
 - 单篇上限 1500 句 / 26 万字符，单文件 20MB。
-- 进度保存在访问者本机浏览器（localStorage），删主屏幕图标会连数据一起删，
-  记得先导出 JSON 备份；云端同步（Cloudflare KV）待接入。
+- 数据存本机 localStorage，站长模式下经 Cloudflare KV 云端同步：命名空间
+  `recite-sync`、绑定 `SYNC_KV`（见 `wrangler.toml`），同步进度/文章/笔记/自定义词条
+  四件套，设置与 key 不同步；BYOK 模式不启用同步。删主屏幕图标仍会删掉本机数据，
+  重新添加后填访问码可从云端拉回，但保险起见删之前先导出 JSON 备份。
 - 浏览器 TTS 音质依赖系统语音包；AI 语音走 OpenAI，按字符计费。
 
 ## 视觉
