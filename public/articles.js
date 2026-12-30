@@ -551,7 +551,6 @@
     saveStore();
     armedDel = false;
     document.getElementById('avTitle').textContent = cur.title;
-    document.getElementById('avBigTitle').textContent = cur.title;
     document.getElementById('avMore').textContent = '⋯';
     document.getElementById('articleView').classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -1377,7 +1376,6 @@
         endEdit();
         if (cur && cur.id === target.id) {
           document.getElementById('avTitle').textContent = target.title;
-          document.getElementById('avBigTitle').textContent = target.title;
           renderAv();
         }
         renderList();

@@ -265,9 +265,8 @@ input.art-title-input:focus{outline:none;border-bottom-color:var(--accent)}
 .av-top{padding:calc(14px + env(safe-area-inset-top)) 22px 6px;display:flex;align-items:center;gap:10px}
 .av-top button{background:none;border:0;font-family:var(--sans);font-size:10.5px;letter-spacing:.14em;
   color:var(--accent);padding:6px 0;cursor:pointer}
-.av-title{flex:1;min-width:0;font-family:var(--serif);font-size:14px;text-align:center;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
-.av-bigtitle{font-family:var(--serif);font-size:26px;line-height:1.25;color:var(--ink);padding:18px 22px 2px;word-break:break-word}
+.av-title{flex:1;min-width:0;font-family:var(--serif);font-size:17px;font-weight:600;text-align:center;
+  line-height:1.25;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .av-tabs{display:flex;gap:24px;padding:6px 22px 12px;border-bottom:1px solid var(--line)}
 .av-tabs button{background:none;border:0;border-bottom:1px solid transparent;padding:4px 0;
   font-family:var(--sans);font-size:10.5px;letter-spacing:.18em;color:var(--muted);cursor:pointer}
@@ -447,7 +446,7 @@ textarea.paste{font-size:19px;line-height:1.9}
 .btn{font-size:13px;letter-spacing:.12em}
 .prog-line{font-size:12px}
 .av-top button{font-size:12.5px}
-.av-title{font-size:15.5px}
+.av-title{font-size:17px}
 .av-tabs button{font-size:12.5px;letter-spacing:.14em}
 .para-h{font-size:11.5px;letter-spacing:.16em}
 .sent{font-size:21.5px;line-height:1.95}
@@ -864,7 +863,6 @@ html[data-theme="moonroom"] .lw-arc{color:#A9BEA4}
       <button data-avmode="list" class="on">句子</button>
       <button data-avmode="chain">整篇串背</button>
     </div>
-    <div class="av-bigtitle" id="avBigTitle"></div>
     <div class="av-body" id="avBody"></div>
     <div class="av-foot">
       <button class="btn btn-primary" id="avStart">开始逐句背诵</button>
