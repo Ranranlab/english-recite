@@ -1288,7 +1288,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v93';
+if (appVersion) appVersion.textContent = 'Recite · v94';
 renderFilters();
 renderGrammar();
 renderAllTabs();
@@ -1380,3 +1380,33 @@ if ('serviceWorker' in navigator) {
     setTimeout(function(){ fromPop = false; }, 50);
   });
 })();
+/* 背诵界面常亮：Wake Lock，退出释放，切回前台重新申请，不支持则忽略 */
+(function(){
+  var lock = null, want = false;
+  function anyOpen(){
+    return ['session','artSes'].some(function(id){
+      var el = document.getElementById(id);
+      return el && el.classList.contains('open');
+    });
+  }
+  function acquire(){
+    if (!want || lock || !('wakeLock' in navigator)) return;
+    navigator.wakeLock.request('screen').then(function(l){
+      lock = l;
+      l.addEventListener('release', function(){ if (lock === l) lock = null; });
+      if (!want) release();
+    }).catch(function(){});
+  }
+  function release(){
+    if (lock) { var l = lock; lock = null; l.release().catch(function(){}); }
+  }
+  function sync(){ want = anyOpen(); if (want) acquire(); else release(); }
+  ['session','artSes'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) new MutationObserver(sync).observe(el, {attributes:true, attributeFilter:['class']});
+  });
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible') { lock = null; sync(); }
+  });
+})();
+
