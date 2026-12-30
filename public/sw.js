@@ -1,7 +1,7 @@
-/* 30 天英语背诵 - 离线缓存 */
-var CACHE = 'bcz-v89';
+/* Recite - 离线缓存。版本号只维护两处：这里的 CACHE 与 app.js 显示版；资源 URL 不带 ?v=，代码文件 network-first 保证新鲜。 */
+var CACHE = 'bcz-v90';
 var ASSETS = [
-  './rain.css?v=85',
+  './rain.css',
   './art/rain/hero-mask.svg', './art/rain/bg-paper.webp', './art/rain/hydrangea-tape.webp', './art/rain/seedling.webp',
   './art/rain/basket.webp', './art/rain/books.webp', './art/rain/daisy.webp', './art/rain/fern.webp',
   './art/rain/forgetmenot.webp', './art/rain/gardenjar.webp', './art/rain/hydrangea.webp', './art/rain/ivy.webp',
@@ -9,10 +9,10 @@ var ASSETS = [
   './art/rain/letters.webp', './art/rain/vase.webp', './art/rain/teacup.webp', './art/rain/candle.webp',
   './art/rain/hero-01.webp', './art/rain/hero-02.webp', './art/rain/hero-03.webp',
   './art/rain/hero-04.webp', './art/rain/hero-05.webp',
-  './today.css?v=85', './review.css?v=85', './fonts/recite-song.woff', './fonts/recall-song.woff',
+  './today.css', './review.css', './fonts/recite-song.woff', './fonts/recall-song.woff',
   './art/peek.webp', './art/sun-watercolor.png', './art/moon-vine.webp',
-  './', './index.html', './data.js', './ai.js?v=85', './notes.js?v=85', './app.js?v=85', './articles.js?v=85', './sync.js',
-  './manifest.json?v=85', './apple-touch-icon.png', './icon-192.png?v=85', './icon-512.png?v=85',
+  './', './index.html', './data.js', './ai.js', './notes.js', './app.js', './articles.js', './sync.js',
+  './manifest.json', './apple-touch-icon.png', './icon-192.png', './icon-512.png',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js',
   './fonts/eb-garamond-latin-400-normal.woff2',
   './fonts/eb-garamond-latin-400-italic.woff2',
