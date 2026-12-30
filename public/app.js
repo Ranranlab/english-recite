@@ -1288,7 +1288,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v97';
+if (appVersion) appVersion.textContent = 'Recite · v98';
 renderFilters();
 renderGrammar();
 renderAllTabs();
@@ -1409,4 +1409,5 @@ if ('serviceWorker' in navigator) {
     if (document.visibilityState === 'visible') { lock = null; sync(); }
   });
 })();
-
+/* 去掉长按系统菜单，保留划词选中 */
+document.addEventListener('contextmenu',function(e){if(!/INPUT|TEXTAREA/.test(e.target.tagName))e.preventDefault();});
