@@ -1291,7 +1291,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v102';
+if (appVersion) appVersion.textContent = 'Recite · v105';
 renderFilters();
 renderGrammar();
 renderAllTabs();

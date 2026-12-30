@@ -641,14 +641,16 @@
           sents.map(function (t, sIdx) {
             var r = cur.prog[p + '-' + sIdx];
             var cls = r ? (r.st === '熟' ? ' st-ok' : (r.st === '半熟' ? ' st-half' : ' st-new')) : '';
-            return '<span class="sent' + cls + '" data-p="' + p + '" data-s="' + sIdx + '">' +
+            var lia = (showLiaison && cur.liaison) ? cur.liaison[p + '-' + sIdx] : null;
+            var ann = lia && typeof lia === 'object' && Array.isArray(lia.tokens) && lia.tokens.length;
+            return '<span class="sent' + cls + (ann ? ' annotated' : '') + '" data-p="' + p + '" data-s="' + sIdx + '">' +
               '<span class="idx">' + (p + 1) + '.' + (sIdx + 1) + '</span>' +
-              (window.NOTES ? window.NOTES.highlightHtml(t, cur.title) : esc(t)) + speakBtn(t) + '</span>' +
+              (ann ? liaisonInlineHtml(lia)
+                : (window.NOTES ? window.NOTES.highlightHtml(t, cur.title) : esc(t))) + speakBtn(t) + '</span>' +
               '<span class="sent-ops" data-ops="' + p + '-' + sIdx + '" hidden>' +
               '<button data-set="生">生</button><button data-set="半熟">半熟</button>' +
               '<button data-set="熟">熟</button>' + speakBtn(t) + '</span>' +
-              (showLiaison && cur.liaison && cur.liaison[p + '-' + sIdx]
-                ? liaisonHtml(cur.liaison[p + '-' + sIdx]) : '');
+              (lia && typeof lia === 'string' ? liaisonHtml(lia) : '');
           }).join('') +
           '</div>';
       }).join('');
@@ -1429,15 +1431,18 @@
 
   function liaisonHtml(v) {
     if (typeof v === 'string') return '<span class="liaison-note">' + esc(v) + '</span>';
-    if (!v || !Array.isArray(v.tokens)) return '';
-    var arc = '<svg class="lt-arc" viewBox="0 0 16 8" aria-hidden="true">' +
-      '<path d="M1 1 Q8 8 15 1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
-    return '<span class="liaison-tokens">' + v.tokens.map(function (t, i) {
-      return '<span class="lt' + (t.stress ? ' stress' : '') + (t.weak ? ' weak' : '') + '">' +
-        '<span class="lt-w">' + esc(t.w) + '</span>' +
-        '<span class="lt-ipa">' + (t.ipa ? '/' + esc(t.ipa) + '/' : '') + '</span></span>' +
+    return '';
+  }
+  /* 标注直接长在原文上：逐词列布局，上音标、下原词，连读弧线跨词 */
+  function liaisonInlineHtml(v) {
+    var arc = '<svg class="lw-arc" viewBox="0 0 20 9" aria-hidden="true">' +
+      '<path d="M1 8 Q10 0 19 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    return v.tokens.map(function (t, i) {
+      return '<span class="lw' + (t.stress ? ' stress' : '') + (t.weak ? ' weak' : '') + '">' +
+        '<span class="lw-ipa">' + (t.ipa ? esc(t.ipa) : '') + '</span>' +
+        '<span class="lw-w">' + esc(t.w) + '</span></span>' +
         (t.link && i < v.tokens.length - 1 ? arc : '');
-    }).join('') + '</span>';
+    }).join(' ');
   }
   function liaisonIsOld() {
     if (!cur || !cur.liaison) return false;
