@@ -187,20 +187,22 @@
   transition:height .3s ease-out;
 }
 .pulling .pull-scene{transition:none}
-.pull-scene img{
-  width:28px;
-  height:19px;
-  object-fit:contain;
+/* 下拉指示：一只水彩手画的圈，随下拉距离画出来，画满即松手 */
+.pull-ring{
+  width:34px;
+  height:34px;
+  display:block;
+  background:url(./art/pull-ring-128.webp) center/contain no-repeat;
+  -webkit-mask-image:conic-gradient(from -90deg,#000 calc(var(--pullp,0) * 1%),transparent 0);
+          mask-image:conic-gradient(from -90deg,#000 calc(var(--pullp,0) * 1%),transparent 0);
+  opacity:calc(.5 + var(--pullp,0) * .005);
+  transform:scale(calc(.74 + var(--pullp,0) * .0026));
   transition:transform .18s ease-out;
 }
-.pull-ready .pull-scene img{transform:translateY(-2px) rotate(-6deg)}
-#pullHint{
-  font-size:12px;
-  line-height:22px;
-  letter-spacing:.1em;
-  color:var(--ink2);
+.pull-ready .pull-ring{
+  transform:scale(1);
+  transition:transform .22s cubic-bezier(.34,1.6,.64,1);
 }
-.pull-ready #pullHint{color:var(--accent)}
 @media(prefers-reduced-motion:reduce){
-  #tab-today,.pull-scene,.pull-scene img{transition:none}
+  #tab-today,.pull-scene,.pull-ring{transition:none}
 }

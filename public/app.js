@@ -1192,7 +1192,6 @@ fillAiSettings();
   // 仅接管从今日页顶部开始的单指下拉，其他方向交给浏览器。
   var home = document.getElementById('tab-today');
   var app = document.getElementById('app');
-  var hint = document.getElementById('pullHint');
   var threshold = 110;
   var start = null;
   var distance = 0;
@@ -1202,7 +1201,7 @@ fillAiSettings();
     distance = 0;
     home.classList.remove('pulling', 'pull-ready');
     home.style.removeProperty('--pull');
-    hint.textContent = '';
+    home.style.removeProperty('--pullp');
   }
   function atTop() {
     return home.classList.contains('active') && window.scrollY <= 0 &&
@@ -1230,8 +1229,8 @@ fillAiSettings();
     // 到位后增加阻尼，继续拖动时最多展开 120px。
     var offset = Math.min(dy, threshold) * 0.8 + Math.max(0, dy - threshold) * 0.3;
     home.style.setProperty('--pull', Math.min(120, offset) + 'px');
-    var text = dy >= threshold ? '松手换个动作' : '下拉换个动作';
-    if (hint.textContent !== text) hint.textContent = text;
+    // 圆环按进度画圈：0 → 空圈，100 → 画满一整圈
+    home.style.setProperty('--pullp', Math.round(Math.min(1, dy / threshold) * 100));
   }, { passive: false });
 
   app.addEventListener('touchend', function (e) {
