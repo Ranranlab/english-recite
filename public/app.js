@@ -1366,7 +1366,7 @@ window.VOCAB = {
 
 /* 启动 */
 var appVersion = document.getElementById('appVersion');
-if (appVersion) appVersion.textContent = 'Recite · v114';
+if (appVersion) appVersion.textContent = 'Recite · v115';
 renderFilters();
 renderGrammar();
 renderAllTabs();
@@ -1428,7 +1428,7 @@ if ('serviceWorker' in navigator) {
     session: 'sClose', articleView: 'avBack', artSes: 'asClose',
     importSheet: 'impCancel', vocabSheet: 'vocabCancel', askSheet: 'askClose'
   };
-  var stack = [], fromPop = false;
+  var stack = [], fromPop = false, expectPop = 0;
   function isOpen(el){ return el && el.classList.contains('open'); }
   function watch(id){
     var el = document.getElementById(id);
@@ -1439,8 +1439,11 @@ if ('serviceWorker' in navigator) {
         stack.push(id);
         history.pushState({layer:id}, '');
       } else if (!isOpen(el) && stack.indexOf(id) >= 0) {
+        var wasTop = stack[stack.length - 1] === id;
         stack.splice(stack.indexOf(id), 1);
-        if (!fromPop) history.back();
+        /* 手动关闭栈顶：back 掉它自己的历史条目，并抑制随之而来的
+           popstate，否则 popstate 会再把下一层也关掉 */
+        if (!fromPop && wasTop) { expectPop++; history.back(); }
       }
     }).observe(el, {attributes:true, attributeFilter:['class']});
   }
@@ -1448,6 +1451,7 @@ if ('serviceWorker' in navigator) {
   new MutationObserver(function(){ Object.keys(LAYERS).forEach(watch); })
     .observe(document.body, {childList:true});
   window.addEventListener('popstate', function(){
+    if (expectPop > 0) { expectPop--; return; }
     var id = stack[stack.length - 1];
     if (!id) return;
     var el = document.getElementById(id);
